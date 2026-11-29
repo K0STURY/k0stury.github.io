@@ -2,6 +2,22 @@ import { z } from "zod";
 import artworkMeta from "@data/artwork.json";
 import { quirkShapes } from "src/helpers/quirks";
 
+// Every piece is a folder in src/assets/showcase, named by its ID:
+//   HERO.png          the finished piece (a folder without one is skipped)
+//   VECTOR.svg        its vector: Draw out in the viewer's Details, and exact palette colours (optional)
+//   1.png, 2.png...   work-in-progress shots, oldest first, shown in Details (optional)
+// `npm run sync:artwork` files a loose export (123-name.png) into its folder as HERO.png.
+const heroFiles = import.meta.glob<{ default: ImageMetadata }>("../assets/showcase/*/HERO.png");
+const wipFiles = import.meta.glob<{ default: ImageMetadata }>("../assets/showcase/*/[0-9]*.png");
+const vectorFiles = import.meta.glob<string>("../assets/showcase/*/VECTOR.svg", {
+  query: "?url",
+  import: "default",
+  eager: true,
+});
+
+const folderOf = (path: string) => path.split("/").at(-2)!;
+const fileNo = (path: string) => parseInt(path.split("/").pop()!);
+
 const ArtworkMetaSchema = z.object({
   ID: z.number(),
   name: z.string(),
@@ -29,23 +45,10 @@ const ArtworksMetaSchema = z.array(ArtworkMetaSchema);
 
 type ArtworkMeta = z.infer<typeof ArtworkMetaSchema>;
 
-const ArtworksSchema = z.array(
-  z.object({
-    default: z.object({
-      src: z.string(),
-      width: z.number(),
-      height: z.number(),
-      format: z.string(),
-    }),
-  }),
-);
-
-const ArtworkSchema = ArtworksSchema.element;
-
-export type Artworks = z.infer<typeof ArtworksSchema>;
-export type Artwork = z.infer<typeof ArtworkSchema> & {
+export type Artwork = {
+  // The finished piece (HERO.png). Pass it to getImage; for its size read width/height below
+  default: ImageMetadata;
   id: number;
-  // The source image's size. Read these, never art.default.width/height (see getAllArt)
   width: number;
   height: number;
   title: string;
@@ -54,6 +57,8 @@ export type Artwork = z.infer<typeof ArtworkSchema> & {
   tags: string[];
   redrawOf: number | null;
   quirks: string[];
+  wips: ImageMetadata[]; // oldest first
+  vector: string | null; // URL of VECTOR.svg
 };
 
 const parsedMeta = ArtworksMetaSchema.parse(artworkMeta);
@@ -83,37 +88,48 @@ function warnOnce(message: string) {
   console.warn(`[artwork.json] ${message}`);
 }
 
-export default function getAllArt(artworks: Artworks): Artwork[] {
-  const arts = artworks.map((art) => {
-    // Read the image's details off a copy. Reading any of them off the import itself
-    // tells Astro the full-size original is used on the page, so it ships all of them
-    // (~9MB each) with the site. Passing art.default to getImage is fine: it copies too.
-    const image: { src: string; width: number; height: number } =
-      (art.default as any).clone ?? art.default;
-    const src = image.src;
+// Read an image's size off a copy. Reading anything off the import itself tells Astro the
+// full-size original is used on the page, so it ships all of them (~9MB each) with the site.
+// Passing the import to getImage is fine: it copies too.
+const sizeOf = (image: ImageMetadata) => ((image as any).clone ?? image) as ImageMetadata;
 
-    const regex = import.meta.env.PROD
-      ? /\/(\d+)-[^\/]+\.\w+$/
-      : /\/(\d+)-.+\.png\?/;
-
-    const match = src.match(regex);
-    const id = match ? Number(match[1]) : 0;
-
-    const meta = metaById.get(id);
-
-    return {
-      ...art,
-      id,
-      width: image.width,
-      height: image.height,
-      title: realText(meta?.name, PLACEHOLDER_TITLE),
-      description: realText(meta?.description, PLACEHOLDER_DESCRIPTION),
-      date: meta?.date ?? "",
-      tags: meta?.tag ?? ["Characters"],
-      redrawOf: meta?.redrawOf ?? null,
-      quirks: meta?.quirks ?? [],
-    };
+export default async function getAllArt(): Promise<Artwork[]> {
+  const folders = Object.entries(heroFiles).filter(([path]) => {
+    if (/^\d+$/.test(folderOf(path))) return true;
+    warnOnce(`src/assets/showcase/${folderOf(path)} isn't named by an ID (a number); skipping it`);
+    return false;
   });
+
+  const arts: Artwork[] = await Promise.all(
+    folders.map(async ([path, load]) => {
+      const folder = folderOf(path);
+      const id = Number(folder);
+      const hero = (await load()).default;
+      const image = sizeOf(hero);
+      const wips = await Promise.all(
+        Object.entries(wipFiles)
+          .filter(([wipPath]) => folderOf(wipPath) === folder)
+          .sort(([a], [b]) => fileNo(a) - fileNo(b))
+          .map(async ([, loadWip]) => (await loadWip()).default),
+      );
+      const meta = metaById.get(id);
+
+      return {
+        default: hero,
+        id,
+        width: image.width,
+        height: image.height,
+        title: realText(meta?.name, PLACEHOLDER_TITLE),
+        description: realText(meta?.description, PLACEHOLDER_DESCRIPTION),
+        date: meta?.date ?? "",
+        tags: meta?.tag ?? ["Characters"],
+        redrawOf: meta?.redrawOf ?? null,
+        quirks: meta?.quirks ?? [],
+        wips,
+        vector: vectorFiles[`../assets/showcase/${folder}/VECTOR.svg`] ?? null,
+      };
+    }),
+  );
 
   // A quirk only counts if there are shapes for it
   for (const art of arts) {

@@ -1,0 +1,651 @@
+---
+// The SVG playground, /playground: a place to try out what vector exports could do.
+// Drop .svg files in src/assets/playground and they show up here. Dev only: like the blog
+// it's a route so it can build nothing, and it always does on the live site.
+import BaseLayout from "@layouts/base-layout.astro";
+import Lightbox from "@components/lightbox.svelte";
+import { getArtImages } from "src/helpers/art-images";
+import { bareSvg } from "src/helpers/draw-out";
+
+export function getStaticPaths() {
+  return import.meta.env.DEV ? [{ params: { playground: "playground" } }] : [];
+}
+
+const raw = import.meta.glob<string>(["../assets/playground/*.svg", "../assets/playground/*/VECTOR.svg"], {
+  query: "?raw",
+  import: "default",
+  eager: true,
+});
+
+// Inlined one at a time, so ids inside different files can't clash
+const files = Object.entries(raw)
+  .map(([path, svg]) => ({
+    name: path.replace("../assets/playground/", "").replace(/\.svg$/i, ""),
+    bytes: new TextEncoder().encode(svg).length,
+    svg: bareSvg(svg),
+  }))
+  .sort((a, b) => a.name.localeCompare(b.name));
+
+// Pieces laid out the way the gallery could be: a folder per piece named by its ID, holding
+// HERO.png (the finished piece), VECTOR.svg, and WIP shots 1.png, 2.png... in order.
+// They open in the real lightbox, where Details shows the extras.
+const pieceImages = import.meta.glob<{ default: ImageMetadata }>("../assets/playground/*/*.png", { eager: true });
+const pieceVectors = import.meta.glob<string>("../assets/playground/*/VECTOR.svg", {
+  query: "?url",
+  import: "default",
+  eager: true,
+});
+const folderOf = (path: string) => path.split("/").at(-2)!;
+const fileNo = (path: string) => parseInt(path.split("/").pop()!);
+const pieceIds = [...new Set(Object.keys(pieceImages).filter((p) => p.endsWith("/HERO.png")).map(folderOf))].filter(
+  (id) => /^\d+$/.test(id),
+);
+
+const pieces = await Promise.all(
+  pieceIds.map(async (id) => {
+    const inFolder = Object.entries(pieceImages).filter(([path]) => folderOf(path) === id);
+    const hero = inFolder.find(([path]) => path.endsWith("/HERO.png"))![1].default;
+    const wips = inFolder.filter(([path]) => /\/\d+\.png$/.test(path)).sort(([a], [b]) => fileNo(a) - fileNo(b));
+    // Read the size off a copy: reading it off the import makes Astro ship the original
+    const size = ((hero as any).clone ?? hero) as ImageMetadata;
+    const { thumb, full } = await getArtImages(hero);
+    return {
+      id: Number(id),
+      src: thumb,
+      fullSrc: full,
+      width: size.width,
+      height: size.height,
+      tags: [],
+      title: `Piece ${id}`,
+      description: "",
+      date: "",
+      redrawOf: null,
+      panel: null,
+      // Its own address keeps the like button off: these aren't gallery pieces yet
+      page: "/playground",
+      wips: await Promise.all(
+        wips.map(async ([, file]) => {
+          const shot = await getArtImages(file.default);
+          return { src: shot.thumb, fullSrc: shot.full };
+        }),
+      ),
+      vector: pieceVectors[`../assets/playground/${id}/VECTOR.svg`],
+    };
+  }),
+);
+---
+
+<BaseLayout
+  page={{ title: "Playground · Kostur", description: "Trying out vector art.", path: "playground" }}
+  tagline="nothing here is finished."
+>
+  <article class="pg">
+    <a href="/" class="pg-back" data-astro-prefetch>The gallery</a>
+    <h1 class="pg-title">Playground</h1>
+
+    {
+      pieces.length > 0 && (
+        <section class="pg-section">
+          <h2 class="pg-heading">In the lightbox</h2>
+          <div class="pg-row">
+            {pieces.map((piece) => (
+              <button class="pg-piece" type="button" data-piece={piece.id}>
+                <img src={piece.src} alt="" />
+                <span>{piece.title}</span>
+              </button>
+            ))}
+          </div>
+        </section>
+      )
+    }
+
+    {
+      files.length === 0 ? (
+        <p class="pg-note pg-empty">
+          No SVGs yet. Drop some in <code>src/assets/playground/</code> and refresh.
+        </p>
+      ) : (
+        <>
+          <h2 class="pg-heading">SVG experiments</h2>
+          {/* < escaped so markup inside an SVG can't close this tag early */}
+          <script is:inline type="application/json" id="pg-data" set:html={JSON.stringify(files).replace(/</g, "\\u003c")} />
+
+          {files.length > 1 && (
+            <div class="pg-row" role="group" aria-label="Pick an SVG">
+              {files.map((file, i) => (
+                <button class="pg-btn" type="button" data-file={i} aria-pressed={i === 0 ? "true" : "false"}>
+                  {file.name}
+                </button>
+              ))}
+            </div>
+          )}
+
+          <div class="pg-row" role="group" aria-label="Experiments">
+            <button class="pg-btn" type="button" id="pg-outline" aria-pressed="false">Outline</button>
+            <button class="pg-btn" type="button" id="pg-draw">Draw out</button>
+            <button class="pg-btn" type="button" id="pg-reset">Reset view</button>
+            <span class="pg-zoom" id="pg-zoom">100%</span>
+          </div>
+
+          <div class="pg-stage" id="pg-stage" title="Scroll to zoom, drag to pan, double-click to reset" />
+
+          <label class="pg-layers" id="pg-layers-wrap" hidden>
+            <span>Layers: <b id="pg-layers-label" /></span>
+            <input type="range" id="pg-layers" min="0" step="1" />
+          </label>
+
+          <div class="pg-desk">
+            <dl class="pg-note" id="pg-stats" />
+            <div class="pg-note">
+              <p class="pg-label">Colours used (click one to find it)</p>
+              <div class="pg-swatches" id="pg-swatches" />
+            </div>
+          </div>
+        </>
+      )
+    }
+  </article>
+
+  {pieces.length > 0 && <Lightbox images={pieces} client:load />}
+</BaseLayout>
+
+<script>
+  import { NOT_DRAWN, SHAPES, drawOut, getLayers } from "src/helpers/draw-out";
+
+  type File = { name: string; bytes: number; svg: string };
+  type Box = { x: number; y: number; w: number; h: number };
+
+  let drawing: Animation[] = [];
+
+  document.addEventListener("astro:page-load", () => {
+    document.querySelectorAll<HTMLElement>("[data-piece]").forEach((button) =>
+      button.addEventListener("click", () =>
+        document.dispatchEvent(
+          new CustomEvent("lightbox:open", { detail: { id: Number(button.dataset.piece), source: button } }),
+        ),
+      ),
+    );
+
+    const data = document.getElementById("pg-data");
+    if (!data) return; // Not on this page, or no SVGs yet
+    const files: File[] = JSON.parse(data.textContent!);
+
+    const stage = document.getElementById("pg-stage")!;
+    const zoomLabel = document.getElementById("pg-zoom")!;
+    const outlineBtn = document.getElementById("pg-outline")!;
+    const layersWrap = document.getElementById("pg-layers-wrap")!;
+    const layersInput = document.getElementById("pg-layers") as HTMLInputElement;
+    const layersLabel = document.getElementById("pg-layers-label")!;
+    const stats = document.getElementById("pg-stats")!;
+    const swatches = document.getElementById("pg-swatches")!;
+
+    let svg: SVGSVGElement;
+    let base: Box;
+    let view: Box;
+    let layers: Element[] = [];
+
+    const shapes = () =>
+      [...svg.querySelectorAll<SVGGeometryElement>(SHAPES)].filter((el) => !el.closest(NOT_DRAWN));
+
+    // Zooming moves the viewBox, so the art is redrawn sharp at every size
+    const setView = (box: Box) => {
+      view = box;
+      svg.setAttribute("viewBox", `${box.x} ${box.y} ${box.w} ${box.h}`);
+      zoomLabel.textContent = `${Math.round((base.w / box.w) * 100)}%`;
+    };
+
+    const toSvg = (clientX: number, clientY: number) => {
+      const point = new DOMPoint(clientX, clientY).matrixTransform(svg.getScreenCTM()!.inverse());
+      return { x: point.x, y: point.y };
+    };
+
+    const load = (file: File) => {
+      drawing.forEach((a) => a.cancel());
+      stage.innerHTML = file.svg;
+      svg = stage.querySelector("svg")!;
+
+      const vb = svg.viewBox.baseVal;
+      base =
+        vb && vb.width
+          ? { x: vb.x, y: vb.y, w: vb.width, h: vb.height }
+          : { x: 0, y: 0, w: svg.width.baseVal.value || 1000, h: svg.height.baseVal.value || 1000 };
+      svg.removeAttribute("width");
+      svg.removeAttribute("height");
+      setView(base);
+
+      layers = getLayers(svg);
+      layersWrap.hidden = layers.length < 2;
+      layersInput.max = String(layers.length);
+      layersInput.value = String(layers.length);
+      showLayers();
+
+      showStats(file);
+      showPalette();
+
+      // Only what's on the canvas shows, as in an export: art hanging past its edges (and
+      // shapes still on their way down in Draw out) stays out of sight
+      const onCanvas = document.createElementNS("http://www.w3.org/2000/svg", "g");
+      onCanvas.setAttribute("clip-path", "url(#pg-canvas)");
+      onCanvas.append(...svg.childNodes);
+      svg.append(onCanvas);
+      svg.insertAdjacentHTML(
+        "afterbegin",
+        `<defs><clipPath id="pg-canvas"><rect x="${base.x}" y="${base.y}" width="${base.w}" height="${base.h}"/></clipPath></defs>`,
+      );
+    };
+
+    const showLayers = () => {
+      const count = Number(layersInput.value);
+      layers.forEach((layer, i) => layer.toggleAttribute("data-pg-hidden", i >= count));
+      const top = layers[count - 1];
+      const name = top?.getAttribute("serif:id") || top?.id || top?.tagName || "none";
+      layersLabel.textContent = `${count} of ${layers.length} (${name})`;
+    };
+
+    const showStats = (file: File) => {
+      const all = shapes();
+      const points = all
+        .filter((el) => el.tagName === "path")
+        .reduce((sum, el) => sum + (el.getAttribute("d")?.match(/[mlhvcsqta]/gi)?.length ?? 0), 0);
+      const count = (selector: string) => svg.querySelectorAll(selector).length;
+      const rows: [string, string][] = [
+        ["File size", `${(file.bytes / 1024).toFixed(1)} KB`],
+        ["Canvas", `${Math.round(base.w)} × ${Math.round(base.h)}`],
+        ["Shapes", String(all.length)],
+        ["Path points", points.toLocaleString()],
+        ["Groups", String(count("g"))],
+        ["Gradients", String(count("linearGradient, radialGradient"))],
+        ["Masks / clips", `${count("mask")} / ${count("clipPath")}`],
+        // Effects Affinity couldn't keep as vectors: these don't scale and slow drawing down
+        ["Filters", String(count("filter"))],
+        ["Embedded images", String(count("image"))],
+      ];
+      stats.innerHTML = rows.map(([k, v]) => `<div class="pg-fact"><dt>${k}</dt><dd>${v}</dd></div>`).join("");
+    };
+
+    const toHex = (color: string) => {
+      const [r, g, b] = color.match(/[\d.]+/g)!.map(Number);
+      return `#${[r, g, b].map((v) => Math.round(v).toString(16).padStart(2, "0")).join("")}`;
+    };
+    const isColor = (value: string) => value.startsWith("rgb");
+
+    // The exact colours, read off the shapes (and gradient stops) instead of guessed from pixels
+    const showPalette = () => {
+      const uses = new Map<string, number>();
+      const add = (value: string) => isColor(value) && uses.set(toHex(value), (uses.get(toHex(value)) ?? 0) + 1);
+      shapes().forEach((el) => {
+        const style = getComputedStyle(el);
+        add(style.fill);
+        add(style.stroke);
+      });
+      svg.querySelectorAll("stop").forEach((stop) => add(getComputedStyle(stop).stopColor));
+
+      const sorted = [...uses].sort((a, b) => b[1] - a[1]);
+      swatches.innerHTML = sorted
+        .map(([hex, n]) => `<button type="button" class="pg-swatch" data-hex="${hex}" style="--c:${hex}" title="${hex}, used ${n}×"><span>${hex}</span></button>`)
+        .join("");
+    };
+
+    // Clicking a colour dims every shape that doesn't use it; clicking it again clears that
+    swatches.addEventListener("click", (event) => {
+      const button = (event.target as Element).closest<HTMLElement>(".pg-swatch");
+      if (!button) return;
+      const on = button.getAttribute("aria-pressed") !== "true";
+      swatches.querySelectorAll(".pg-swatch").forEach((b) => b.setAttribute("aria-pressed", "false"));
+      button.setAttribute("aria-pressed", String(on));
+      stage.classList.toggle("is-picking", on);
+      shapes().forEach((el) => {
+        const style = getComputedStyle(el);
+        const hit = [style.fill, style.stroke].some((v) => isColor(v) && toHex(v) === button.dataset.hex);
+        el.toggleAttribute("data-pg-hit", on && hit);
+      });
+    });
+
+    // Draw out (src/helpers/draw-out.ts); layers hidden with the slider stay out of it
+    const playDrawOut = () => {
+      drawing.forEach((a) => a.cancel());
+      drawing = drawOut(svg, (el) => !!el.closest("[data-pg-hidden]"));
+    };
+
+    // Scroll to zoom around the pointer, drag to pan, double-click to reset
+    stage.addEventListener(
+      "wheel",
+      (event) => {
+        event.preventDefault();
+        const factor = Math.exp(event.deltaY * 0.0015);
+        const w = Math.min(Math.max(view.w * factor, base.w / 200), base.w * 2);
+        const scale = w / view.w;
+        const p = toSvg(event.clientX, event.clientY);
+        setView({ x: p.x - (p.x - view.x) * scale, y: p.y - (p.y - view.y) * scale, w, h: view.h * scale });
+      },
+      { passive: false },
+    );
+
+    let drag: { x: number; y: number; view: Box } | null = null;
+    stage.addEventListener("pointerdown", (event) => {
+      drag = { x: event.clientX, y: event.clientY, view };
+      stage.setPointerCapture(event.pointerId);
+    });
+    stage.addEventListener("pointermove", (event) => {
+      if (!drag) return;
+      // The art is fitted inside the stage (preserveAspectRatio meet): units per screen pixel
+      const perPx = Math.max(drag.view.w / stage.clientWidth, drag.view.h / stage.clientHeight);
+      setView({
+        ...drag.view,
+        x: drag.view.x - (event.clientX - drag.x) * perPx,
+        y: drag.view.y - (event.clientY - drag.y) * perPx,
+      });
+    });
+    stage.addEventListener("pointerup", () => (drag = null));
+    stage.addEventListener("pointercancel", () => (drag = null));
+    stage.addEventListener("dblclick", () => setView(base));
+
+    document.getElementById("pg-reset")!.addEventListener("click", () => setView(base));
+    document.getElementById("pg-draw")!.addEventListener("click", playDrawOut);
+    outlineBtn.addEventListener("click", () => {
+      const on = stage.classList.toggle("is-outline");
+      outlineBtn.setAttribute("aria-pressed", String(on));
+    });
+    layersInput.addEventListener("input", showLayers);
+
+    const fileButtons = [...document.querySelectorAll<HTMLButtonElement>("[data-file]")];
+    fileButtons.forEach((button) =>
+      button.addEventListener("click", () => {
+        fileButtons.forEach((b) => b.setAttribute("aria-pressed", String(b === button)));
+        load(files[Number(button.dataset.file)]);
+      }),
+    );
+
+    load(files[0]);
+  });
+</script>
+
+<style>
+  .pg {
+    width: 100%;
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 7.5rem 1.5rem 3rem;
+  }
+
+  .pg-back,
+  .pg-btn {
+    display: inline-block;
+    padding: 0.4rem 0.85rem 0.25rem;
+    border: none;
+    border-radius: 4px;
+    background: var(--text-color);
+    color: var(--primary-color);
+    box-shadow: 3px 3px 0 var(--edge-color);
+    font-family: var(--font-accent);
+    letter-spacing: 0.02em;
+    text-decoration: none;
+    cursor: pointer;
+    transform: rotate(-1.5deg);
+    transition:
+      transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1),
+      background-color 0.2s ease;
+  }
+
+  .pg-back::before {
+    content: "‹ ";
+  }
+
+  .pg-btn:nth-child(even) {
+    transform: rotate(1.5deg);
+  }
+
+  .pg-back:hover,
+  .pg-back:focus-visible,
+  .pg-btn:hover,
+  .pg-btn:focus-visible {
+    transform: rotate(0deg) scale(1.06);
+  }
+
+  .pg-btn[aria-pressed="true"] {
+    background: var(--accent-color);
+  }
+
+  .pg-back:focus-visible,
+  .pg-btn:focus-visible,
+  .pg-swatch:focus-visible {
+    outline: 3px solid var(--accent-color);
+    outline-offset: 3px;
+  }
+
+  .pg-title {
+    width: fit-content;
+    margin: 2.5rem 0 2rem;
+    padding: 0.9rem 1.4rem 0.8rem;
+    border-radius: 6px;
+    background: var(--accent-color);
+    color: var(--primary-color);
+    box-shadow: 5px 5px 0 var(--edge-color);
+    font-family: var(--font-accent);
+    font-size: clamp(2.1rem, 6vw, 3.25rem);
+    font-weight: 400;
+    line-height: 1;
+    transform: rotate(-1.5deg);
+  }
+
+  .pg-heading {
+    margin: 0 0 1.2rem;
+    font-family: var(--font-accent);
+    font-size: 1.4rem;
+    font-weight: 400;
+    letter-spacing: 0.02em;
+  }
+
+  .pg-section {
+    margin-bottom: 3.5rem;
+  }
+
+  /* A piece to open in the lightbox: a little print, like the gallery's tiles */
+  .pg-piece {
+    width: 180px;
+    padding: 7px 7px 0.4rem;
+    border: none;
+    border-radius: 6px;
+    background: var(--text-color);
+    color: var(--primary-color);
+    box-shadow: 5px 5px 0 var(--edge-color);
+    font-family: var(--font-accent);
+    letter-spacing: 0.02em;
+    cursor: pointer;
+    transform: rotate(-2deg);
+    transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  .pg-piece:hover,
+  .pg-piece:focus-visible {
+    transform: rotate(0deg) scale(1.05);
+  }
+
+  .pg-piece:focus-visible {
+    outline: 3px solid var(--accent-color);
+    outline-offset: 3px;
+  }
+
+  .pg-piece img {
+    display: block;
+    width: 100%;
+    aspect-ratio: 1;
+    margin-bottom: 0.35rem;
+    border-radius: 3px;
+    object-fit: cover;
+  }
+
+  .pg-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.7rem;
+    margin-bottom: 1.2rem;
+  }
+
+  .pg-zoom {
+    margin-left: auto;
+    font-family: var(--font-accent);
+    opacity: 0.7;
+  }
+
+  .pg-stage {
+    height: min(72vh, 760px);
+    overflow: hidden;
+    border: 6px solid var(--text-color);
+    border-radius: 1rem;
+    background: var(--panel-color);
+    box-shadow: 8px 8px 0 var(--edge-color);
+    color: var(--text-color);
+    cursor: grab;
+    touch-action: none;
+  }
+
+  .pg-stage:active {
+    cursor: grabbing;
+  }
+
+  .pg-stage :global(svg) {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  .pg-stage :global([data-pg-hidden]) {
+    display: none;
+  }
+
+  /* Strokes stay the same width on screen however far you zoom */
+  .pg-stage.is-outline :global(:is(path, rect, circle, ellipse, polygon, polyline, line):not(defs *, mask *, clipPath *, pattern *)) {
+    vector-effect: non-scaling-stroke;
+  }
+
+  .pg-stage.is-outline :global(:is(path, rect, circle, ellipse, polygon, polyline, line):not(defs *, mask *, clipPath *, pattern *)) {
+    fill: none !important;
+    stroke: currentColor !important;
+    stroke-width: 1px !important;
+    stroke-opacity: 0.85 !important;
+    stroke-dasharray: none !important;
+  }
+
+  /* With every fill gone a mask would hide everything it covers */
+  .pg-stage.is-outline :global([mask]) {
+    mask: none !important;
+  }
+
+  .pg-stage.is-outline :global([filter]) {
+    filter: none !important;
+  }
+
+  .pg-stage.is-outline :global(image) {
+    opacity: 0.15;
+  }
+
+  .pg-stage.is-picking :global(:is(path, rect, circle, ellipse, polygon, polyline, line):not([data-pg-hit])) {
+    opacity: 0.08;
+  }
+
+  .pg-layers {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 1rem;
+    margin-top: 1.4rem;
+    font-family: var(--font-accent);
+  }
+
+  .pg-layers input {
+    flex: 1 1 240px;
+    accent-color: var(--accent-color);
+  }
+
+  .pg-layers b {
+    font-weight: 400;
+    color: var(--accent-color);
+  }
+
+  .pg-desk {
+    display: grid;
+    grid-template-columns: minmax(0, 280px) minmax(0, 1fr);
+    gap: 2rem;
+    align-items: start;
+    margin-top: 2rem;
+  }
+
+  .pg-note {
+    padding: 1.4rem 1.4rem 1.2rem;
+    border-radius: 6px;
+    background: var(--text-color);
+    color: var(--primary-color);
+    box-shadow: 6px 6px 0 var(--edge-color);
+  }
+
+  .pg-empty code {
+    font-weight: 700;
+  }
+
+  .pg-label,
+  .pg-note :global(dt) {
+    font-family: var(--font-accent);
+    font-size: 0.85rem;
+    letter-spacing: 0.04em;
+    opacity: 0.6;
+  }
+
+  .pg-note :global(.pg-fact + .pg-fact) {
+    margin-top: 0.6rem;
+  }
+
+  .pg-note :global(dd) {
+    font-weight: 700;
+  }
+
+  .pg-swatches {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: 0.8rem;
+  }
+
+  .pg-swatches :global(.pg-swatch) {
+    display: flex;
+    align-items: flex-end;
+    width: 4.5rem;
+    height: 3.5rem;
+    padding: 0.2rem;
+    border: 2px solid var(--primary-color);
+    border-radius: 4px;
+    background: var(--c);
+    cursor: pointer;
+  }
+
+  .pg-swatches :global(.pg-swatch[aria-pressed="true"]) {
+    outline: 3px solid var(--accent-color);
+    outline-offset: 2px;
+  }
+
+  .pg-swatches :global(.pg-swatch span) {
+    padding: 0 0.2rem;
+    border-radius: 2px;
+    background: var(--text-color);
+    font-size: 0.7rem;
+    font-weight: 700;
+  }
+
+  @media (max-width: 760px) {
+    .pg {
+      padding: 6rem 1rem 2rem;
+    }
+
+    .pg-desk {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .pg-back,
+    .pg-btn {
+      transition: none;
+    }
+  }
+</style>

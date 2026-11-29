@@ -23,9 +23,7 @@ interface Props {
 const { piece, page } = Astro.props;
 
 // Link previews (Discord, socials) show the newest highlighted piece
-const arts = await Astro.glob<Artwork>("../assets/showcase/*.png").then((data) =>
-  getAllArt(data),
-);
+const arts = await getAllArt();
 const cover = arts.sort(sortByDesc).find((art) => art.tags.includes("Highlights"));
 
 // Not WebP on purpose: not every service that builds previews reads it.

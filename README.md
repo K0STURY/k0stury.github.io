@@ -48,9 +48,18 @@ There's a script called extractThemes.js inside **src/scripts/** and that helps 
 
 ### **How to add new artwork/images?**
 
-1. Head to `src/assets/showcase/` or `src/assets/banners/` folder.
-2. Paste your image there or download it there.
-3. The name is very important; follow the **number-name.(png | webp | jpeg | jpg)** pattern. For example, `1-my-picture.png`.
-4. The number in the name above is the order of the images shown on the website. The name after the number is the identifier for adding more metadata to the image. 
+Every piece is a folder in `src/assets/showcase/`, named by its ID (the number sets its order on the site):
+
+```
+src/assets/showcase/178/
+  HERO.png     the finished piece (required)
+  VECTOR.svg   its vector: plays "Draw out" in the viewer and gives exact palette colours (optional)
+  1.png        work-in-progress shots, oldest first (optional)
+  2.png
+```
+
+1. Export the piece into `src/assets/showcase/` as **number-name.png**, for example `178-my-picture.png`.
+2. Run `npm run sync:artwork`. It moves the file into its folder as `178/HERO.png` and adds a blank entry for it in `src/data/artwork.json`, where its title, description, date and tags go. Exporting a piece again the same way replaces its `HERO.png`.
+3. Add `VECTOR.svg` and WIP shots to the folder by hand. A piece with any of them gets a **Details** button in the viewer.
 
 

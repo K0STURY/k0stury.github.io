@@ -1,6 +1,6 @@
 ---
 import MetaTags from "@layouts/meta-tags.astro";
-import getAllArt, { type Artwork, type Artworks } from "@api/art";
+import getAllArt, { type Artwork } from "@api/art";
 import { getArtImages } from "src/helpers/art-images";
 
 // A page per piece, so a shared link previews that piece (Discord and friends read the
@@ -9,13 +9,12 @@ import { getArtImages } from "src/helpers/art-images";
 // /art/<id> back in the address bar. Rendering the whole home page here instead made
 // every piece page a full copy of it, which grew the site with every new piece.
 export async function getStaticPaths() {
-  const modules = import.meta.glob("../../assets/showcase/*.png", { eager: true });
-  const arts = getAllArt(Object.values(modules) as Artworks);
+  const arts = await getAllArt();
   return arts.map((piece) => ({ params: { id: String(piece.id) }, props: { piece } }));
 }
 
 const { piece } = Astro.props as { piece: Artwork };
-const { thumb } = await getArtImages(piece.default as any);
+const { thumb } = await getArtImages(piece.default);
 const title = piece.title || "Untitled";
 const target = `/?art=${piece.id}`;
 ---

@@ -1,5 +1,5 @@
 ---
-import getAllArt, { type Artwork } from "@api/art";
+import getAllArt from "@api/art";
 import sortByDesc from "src/helpers/utils";
 import { getArtImages } from "src/helpers/art-images";
 import { contacts } from "src/site.config";
@@ -10,16 +10,14 @@ import quotes from "@data/quotes.json";
 
 const discordLink = contacts.find((c) => c.name === "Discord")?.link ?? "#gallery-scene";
 
-let arts = await Astro.glob<Artwork>("../assets/showcase/*.png").then((data) =>
-  getAllArt(data),
-);
+let arts = await getAllArt();
 arts = arts.sort(sortByDesc);
 
 // Every piece is a candidate for the desk. Same helper as the gallery/lightbox,
 // so these resolve to the very same image files and nothing extra gets built.
 const pool = await Promise.all(
   arts.map(async (art) => {
-    const { thumb, full } = await getArtImages(art.default as any);
+    const { thumb, full } = await getArtImages(art.default);
     return { id: art.id, src: thumb, full, title: art.title || "Untitled", ...pickQuirks(art.quirks) };
   }),
 );

@@ -3,7 +3,7 @@
 import { getEntry } from "astro:content";
 import BaseLayout from "@layouts/base-layout.astro";
 import Lightbox from "@components/lightbox.svelte";
-import getAllArt, { type Artwork } from "@api/art";
+import getAllArt from "@api/art";
 import { getLightboxImages } from "src/helpers/lightbox-images";
 import "@styles/prose.css";
 
@@ -16,7 +16,7 @@ const { title, description } = entry.data;
 // in the order they appear, instead of leaving the page. A redraw brings its original
 // along (after the rest), so its then & now works here too.
 const linkedIds = [...new Set([...entry.body.matchAll(/\]\(\/art\/(\d+)\)/g)].map((m) => Number(m[1])))];
-const arts = await Astro.glob<Artwork>("../assets/showcase/*.png").then((data) => getAllArt(data));
+const arts = await getAllArt();
 const byId = new Map(arts.map((art) => [art.id, art]));
 const linked = linkedIds.flatMap((id) => byId.get(id) ?? []);
 const originals = linked.flatMap((art) =>

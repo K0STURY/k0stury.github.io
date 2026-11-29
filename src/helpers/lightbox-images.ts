@@ -11,8 +11,15 @@ export async function getLightboxImages(arts: Artwork[]) {
 
   return Promise.all(
     arts.map(async (art) => {
-      const { thumb, full } = await getArtImages(art.default as any);
+      const { thumb, full } = await getArtImages(art.default);
       const panel = paired.has(art.id) ? await getArtPanel(art.id) : null;
+      // Details only shows for pieces with more than their HERO.png: WIP shots or a vector
+      const wips = await Promise.all(
+        art.wips.map(async (wip) => {
+          const shot = await getArtImages(wip);
+          return { src: shot.thumb, fullSrc: shot.full };
+        }),
+      );
       return {
         id: art.id,
         src: thumb,
@@ -25,6 +32,8 @@ export async function getLightboxImages(arts: Artwork[]) {
         date: art.date,
         redrawOf: art.redrawOf,
         panel,
+        wips,
+        vector: art.vector ?? undefined,
       };
     }),
   );

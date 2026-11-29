@@ -28,9 +28,48 @@ export function pickPalette(rgba: ArrayLike<number>, count = 5): string[] {
   const picked: number[][] = [];
   for (const { rgb } of colors) {
     if (picked.length === count) break;
-    if (picked.every((other) => Math.hypot(...rgb.map((v, i) => v - other[i])) >= MIN_DISTANCE)) picked.push(rgb);
+    if (picked.every((other) => distance(rgb, other) >= MIN_DISTANCE)) picked.push(rgb);
   }
-  return picked.map((rgb) => `#${rgb.map((v) => v.toString(16).padStart(2, "0")).join("")}`);
+  return picked.map(toHex);
+}
+
+const SNAP_DISTANCE = 48; // how far a colour read off the image may be from the vector's to count as it
+
+const distance = (a: number[], b: number[]) => Math.hypot(...a.map((v, i) => v - b[i]));
+const toHex = (rgb: number[]) => `#${rgb.map((v) => Math.round(v).toString(16).padStart(2, "0")).join("")}`;
+const fromHex = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+
+/** Every colour an SVG file's text paints with (fills, strokes, gradient stops), as [r, g, b] */
+export function svgColors(svg: string): number[][] {
+  const found = new Map<string, number[]>();
+  // Affinity writes rgb(...), except pure white and black, which it writes by name
+  const colors = /(?<=(?:fill|stroke|stop-color|color)\s*[:=]\s*"?\s*)(?:#([0-9a-f]{6}|[0-9a-f]{3})\b|rgb\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)|(white|black)\b)/gi;
+  for (const [, hex, r, g, b, name] of svg.matchAll(colors)) {
+    const rgb = name
+      ? Array(3).fill(name.toLowerCase() === "white" ? 255 : 0)
+      : hex
+        ? hex.length === 3
+          ? [...hex].map((h) => parseInt(h + h, 16))
+          : fromHex(`#${hex}`)
+        : [r, g, b].map(Number);
+    found.set(rgb.join(), rgb);
+  }
+  return [...found.values()];
+}
+
+/** The image's palette with each colour swapped for the nearest one the vector really uses:
+ *  the image says which colours cover the most, the vector says exactly what they are.
+ *  Colours with nothing close in the vector (or no vector) stay as read off the image. */
+export function snapToVector(palette: string[], exact: number[][]): string[] {
+  const snapped = palette.map((hex) => {
+    const rgb = fromHex(hex);
+    const nearest = exact.reduce<number[] | null>(
+      (best, color) => (distance(rgb, color) < (best ? distance(rgb, best) : SNAP_DISTANCE) ? color : best),
+      null,
+    );
+    return nearest ? toHex(nearest) : hex;
+  });
+  return [...new Set(snapped)]; // two image colours can turn out to be the same one
 }
 
 export async function getPalette(src: string) {

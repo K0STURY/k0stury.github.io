@@ -1,5 +1,5 @@
 import { getImage } from "astro:assets";
-import getAllArt, { type Artworks } from "@api/art";
+import getAllArt from "@api/art";
 import { getLightboxImages } from "./lightbox-images";
 import links from "@data/challenge.json";
 
@@ -53,10 +53,7 @@ export async function getChallenge() {
   for (const f of files) partsPerDay.set(f.day, (partsPerDay.get(f.day) ?? 0) + 1);
 
   // The gallery pieces the challenge files are linked to
-  // (Loaded lazily, the same way the rest of the site loads them, so Vite doesn't warn)
-  const gallery = getAllArt(
-    (await Promise.all(Object.values(import.meta.glob("../assets/showcase/*.png")).map((load) => load()))) as Artworks,
-  );
+  const gallery = await getAllArt();
   const galleryById = new Map(gallery.map((art) => [art.id, art]));
   const linkMap = links as Record<string, number>;
 

@@ -1,7 +1,9 @@
 <script lang="ts">
   import { onMount, tick } from "svelte";
+  import { fade, fly } from "svelte/transition";
   import { HEART_PATH, addLike, fetchLikes, readLiked, removeLike, saveLiked } from "src/helpers/likes";
-  import { getPalette } from "src/helpers/palette";
+  import { getPalette, snapToVector, svgColors } from "src/helpers/palette";
+  import { bareSvg, drawOut } from "src/helpers/draw-out";
 
   export let images: Array<{
     id: number;
@@ -19,6 +21,10 @@
     redrawOf: number | null;
     // Set when the art is a panel inset on a plain canvas (fractions of the image)
     panel: { x: number; y: number; w: number; h: number } | null;
+    // Extras for the Details view: work-in-progress shots, oldest first, and the vector (never
+    // shown by itself, only played by Draw out)
+    wips?: Array<{ src: string; fullSrc: string }>;
+    vector?: string;
   }> = [];
 
   // Track which full-res images have loaded (by original image index)
@@ -36,6 +42,17 @@
   let shown = false; // print is allowed to paint (it stays hidden until its entrance starts)
   let activeIndex = 0;
   let tagOpen = false;
+
+  // Details: a second layout for pieces with extras. The finished piece big, its WIP shots down
+  // the side (picking one puts it in the big spot). Draw out plays the vector over the big print.
+  let details = false;
+  let detailShown = 0; // into detailShots: 0 is the finished piece
+  let detailsEl: HTMLElement | undefined;
+  let detailsButtonEl: HTMLElement | undefined;
+  let drawEl: HTMLElement | undefined; // over the big print while Draw out plays, the vector inline
+  let drawing: Animation[] = [];
+  let drawPlaying = false;
+  let drawRun = 0; // bumped on every stop, so a run still waiting for its file knows it's stale
 
   let dialogEl: HTMLElement;
   let stageEl: HTMLElement;
@@ -68,6 +85,80 @@
     currentImage?.tags?.length ||
     partner
   );
+
+  $: hasExtras = !!(currentImage?.wips?.length || currentImage?.vector);
+  $: detailShots = currentImage
+    ? [
+        { src: currentImage.src, fullSrc: currentImage.fullSrc, label: "Finished" },
+        ...(currentImage.wips ?? []).map((wip, i) => ({ ...wip, label: `WIP ${i + 1}` })),
+      ]
+    : [];
+  $: detailShot = detailShots[detailShown] ?? detailShots[0];
+
+  async function openDetails() {
+    stopDrawOut();
+    detailShown = 0;
+    details = true;
+    await tick();
+    detailsEl?.querySelector<HTMLElement>("button")?.focus();
+  }
+
+  async function closeDetails() {
+    stopDrawOut();
+    details = false;
+    await tick();
+    detailsButtonEl?.focus();
+  }
+
+  function showShot(index: number) {
+    stopDrawOut();
+    detailShown = index;
+  }
+
+  // Draw out builds the piece up over the big print from its vector, which is only ever seen
+  // here: the big spot goes back to the finished piece, and the vector plays on top of it.
+  // Its shapes have to be in the page, so the file goes in inline. The overlay only goes up once
+  // the file is here, so the print never sits blank while it downloads.
+  async function playDrawOut() {
+    const vector = currentImage?.vector;
+    if (!vector) return;
+    stopDrawOut();
+    const run = drawRun;
+    detailShown = 0;
+    const text = await vectorText(vector);
+    if (run !== drawRun || !text) return; // stopped or started again meanwhile, or no file
+    drawPlaying = true;
+    await tick();
+    if (!drawEl) return stopDrawOut();
+    drawEl.innerHTML = bareSvg(text);
+    const svg = drawEl.querySelector("svg");
+    if (!svg) return stopDrawOut();
+    svg.removeAttribute("width");
+    svg.removeAttribute("height");
+    drawing = drawOut(svg);
+    // Once it's built, it fades into the finished piece underneath (a fade, so a hero exported
+    // a little differently from its vector doesn't jump)
+    Promise.all(drawing.map((a) => a.finished)).then(
+      () => {
+        if (run !== drawRun || !drawEl) return;
+        const fade = drawEl.animate([{ opacity: 1 }, { opacity: 0 }], {
+          duration: prefersReducedMotion() ? 0 : 400,
+          easing: "ease-in-out",
+          fill: "forwards",
+        });
+        drawing = [fade];
+        fade.finished.then(stopDrawOut, () => {});
+      },
+      () => {}, // cancelled: already stopped
+    );
+  }
+
+  function stopDrawOut() {
+    drawRun++;
+    drawing.forEach((a) => a.cancel());
+    drawing = [];
+    drawPlaying = false;
+  }
 
   // Each print sits a touch crooked, alternating so flipping through doesn't feel stamped
   $: tilt = currentOrig % 2 === 0 ? -1.2 : 1.2;
@@ -455,14 +546,30 @@
   let copiedColorTimer: ReturnType<typeof setTimeout>;
   const palettes = new Map<string, string[]>();
 
-  async function loadPalette(src: string) {
+  // A piece with a vector gets its exact colours from it; the rest go by the image alone
+  async function loadPalette(image: (typeof images)[number]) {
+    const src = image.src;
     paletteSrc = src;
-    const colors = palettes.get(src) ?? (await getPalette(src).catch(() => []));
+    const colors =
+      palettes.get(src) ??
+      (await Promise.all([getPalette(src), image.vector ? vectorText(image.vector) : ""])
+        .then(([found, svg]) => snapToVector(found, svgColors(svg)))
+        .catch(() => []));
     palettes.set(src, colors);
     if (paletteSrc === src) palette = colors; // unless they've moved on to another piece
   }
 
-  $: if (isOpen && currentImage) loadPalette(currentImage.src);
+  $: if (isOpen && currentImage) loadPalette(currentImage);
+
+  // Vector files' text, fetched once each. The palette asks as soon as a piece is shown, so by
+  // the time Draw out is pressed it's usually already here. A failed fetch is just "".
+  const vectorTexts = new Map<string, Promise<string>>();
+  function vectorText(url: string) {
+    if (!vectorTexts.has(url)) {
+      vectorTexts.set(url, fetch(url).then((res) => (res.ok ? res.text() : "")).catch(() => ""));
+    }
+    return vectorTexts.get(url)!;
+  }
 
   async function copyColor(color: string) {
     try {
@@ -773,6 +880,7 @@
     activeIndex = filteredIndex >= 0 ? filteredIndex : 0;
 
     tagOpen = false;
+    details = false;
     jumping = false;
     closing = false;
     ready = false;
@@ -821,6 +929,8 @@
   async function close() {
     if (!isOpen || closing) return;
     closing = true;
+    stopDrawOut();
+    details = false;
     drag = null;
     navToken++;
     // Mid-comparison: lay the divider back off this piece while the print flies home,
@@ -1041,7 +1151,13 @@
     const onDivider = (event.target as HTMLElement | null)?.classList?.contains("compare-range");
 
     if (event.key === "Escape") {
-      close();
+      if (details) closeDetails();
+      else close();
+    } else if (details && (event.key === "ArrowRight" || event.key === "ArrowLeft")) {
+      // In Details the arrows go through the finished piece and its WIP shots instead
+      event.preventDefault();
+      const count = detailShots.length;
+      showShot((detailShown + (event.key === "ArrowRight" ? 1 : -1) + count) % count);
     } else if (onDivider && (event.key === "ArrowRight" || event.key === "ArrowLeft")) {
       return;
     } else if (event.key === "ArrowRight") {
@@ -1053,7 +1169,7 @@
     } else if (event.key === "Tab" && dialogEl) {
       // Keep focus inside the viewer while it is open
       const focusable = [...dialogEl.querySelectorAll<HTMLElement>('button:not([tabindex="-1"])')].filter(
-        (el) => el.offsetParent !== null,
+        (el) => el.offsetParent !== null && !el.closest("[inert]"),
       );
       if (!focusable.length) return;
       const first = focusable[0];
@@ -1145,7 +1261,7 @@
       </button>
     </div>
 
-    <p class="lb-counter" class:is-jumping={jumping} aria-live="polite">
+    <p class="lb-counter" class:is-jumping={jumping} aria-live="polite" inert={details || undefined}>
       {#if jumping}
         <input
           class="lb-counter-input"
@@ -1170,7 +1286,7 @@
       {/if}<span class="lb-counter-total">/ {filteredImages.length}</span>
     </p>
 
-    <div class="lb-stage" bind:this={stageEl} use:watchStage>
+    <div class="lb-stage" bind:this={stageEl} use:watchStage inert={details || undefined}>
       <!-- Each arrow's button is its whole half of the stage, under the print, so that a click
            anywhere beside the art still moves on instead of missing -->
       {#if filteredImages.length > 1}
@@ -1276,8 +1392,18 @@
             {/if}
           </div>
 
-          {#if partner || canLike}
+          {#if partner || canLike || hasExtras}
             <div class="print-actions">
+              {#if hasExtras}
+                <button class="lb-label lb-more" bind:this={detailsButtonEl} on:click={openDetails}>
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <polygon points="12 3 21 8 12 13 3 8 12 3"></polygon>
+                    <polyline points="3 13 12 18 21 13"></polyline>
+                  </svg>
+                  <span class="lb-label-text">Details</span>
+                </button>
+              {/if}
+
               {#if partner}
                 <button
                   class="lb-label lb-compare"
@@ -1391,7 +1517,7 @@
     </div>
 
     {#if filteredImages.length > 1}
-      <div class="lb-strip" bind:this={stripEl} on:wheel|preventDefault={onStripWheel}>
+      <div class="lb-strip" bind:this={stripEl} on:wheel|preventDefault={onStripWheel} inert={details || undefined}>
         {#each filteredImages as image, i}
           <button
             class="thumb"
@@ -1406,6 +1532,76 @@
             <img loading="lazy" decoding="async" src={image.src} alt="" draggable="false" />
           </button>
         {/each}
+      </div>
+    {/if}
+
+    {#if details && currentImage}
+      <div
+        class="lb-details"
+        bind:this={detailsEl}
+        style="--ratio:{currentImage.width / currentImage.height}; --tilt:{tilt}deg;"
+        transition:fly={{ y: 30, duration: prefersReducedMotion() ? 0 : 260 }}
+      >
+        <div class="dt-head">
+          <button class="lb-label dt-back" on:click={closeDetails}>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="15 5 8 12 15 19"></polyline>
+            </svg>
+            <span class="lb-label-text">Back</span>
+          </button>
+          <h2 class="dt-title">{currentImage.title || "Untitled"}</h2>
+        </div>
+
+        <div class="dt-main">
+          <figure class="dt-print">
+            {#key detailShown}
+              <img
+                src={detailShot.fullSrc}
+                alt={detailShown === 0
+                  ? currentImage.title || "Artwork"
+                  : `${currentImage.title || "Artwork"}, ${detailShot.label}`}
+                draggable="false"
+                in:fade={{ duration: prefersReducedMotion() ? 0 : 180 }}
+              />
+            {/key}
+            {#if drawPlaying}
+              <div class="dt-draw" bind:this={drawEl} aria-hidden="true"></div>
+            {/if}
+            {#if currentImage.vector}
+              <button class="lb-label dt-draw-play" class:is-on={drawPlaying} on:click={playDrawOut}>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M12 20h9"></path>
+                  <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"></path>
+                </svg>
+                <span class="lb-label-text">Draw out</span>
+              </button>
+            {/if}
+            <figcaption class="dt-caption" aria-live="polite">
+              {detailShot.label}{#if detailShown > 0}<span class="dt-caption-of">of {detailShots.length - 1}</span>{/if}
+            </figcaption>
+          </figure>
+
+          {#if detailShots.length > 1}
+            <div class="dt-side">
+              <ul class="dt-shots" aria-label="The finished piece and its work in progress">
+                {#each detailShots as shot, i}
+                  <li>
+                    <button
+                      class="dt-shot"
+                      class:is-active={i === detailShown}
+                      aria-pressed={i === detailShown}
+                      on:click={() => showShot(i)}
+                    >
+                      <img loading="lazy" decoding="async" src={shot.src} alt="" draggable="false" />
+                      <span>{shot.label}</span>
+                    </button>
+                  </li>
+                {/each}
+              </ul>
+            </div>
+          {/if}
+        </div>
+
       </div>
     {/if}
   </div>
@@ -1449,7 +1645,7 @@
     position: absolute;
     top: 1.1rem;
     right: 1.25rem;
-    z-index: 3;
+    z-index: 4; /* over Details too */
     display: flex;
     align-items: center;
     gap: 0.9rem;
@@ -1506,6 +1702,10 @@
   .lb-compare,
   .lb-like {
     transform: rotate(2deg);
+  }
+
+  .lb-more {
+    transform: rotate(-2deg);
   }
 
   .lb-label svg {
@@ -2227,6 +2427,191 @@
     pointer-events: none;
   }
 
+  /* Details: its own sheet over the viewer, on the same desk. The finished piece (or the WIP
+     shot picked) big on the left, the shots down the side, the vector underneath. */
+  .lb-details {
+    --side: clamp(140px, 18vw, 230px);
+
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 1.1rem 1.5rem 5rem;
+    background-color: var(--primary-color);
+    background-image: radial-gradient(rgba(244, 240, 232, 0.05) 1px, transparent 1px);
+    background-size: 22px 22px;
+  }
+
+  .dt-head {
+    display: flex;
+    align-items: center;
+    gap: 1.1rem;
+    min-height: 46px;
+    margin-bottom: 2.2rem;
+    padding-right: 10rem; /* clear of Share and close */
+  }
+
+  .dt-back {
+    transform: rotate(-3deg);
+  }
+
+  .dt-title {
+    margin: 0;
+    padding: 0.4rem 0.95rem 0.25rem;
+    border-radius: 4px;
+    background: var(--accent-color);
+    color: var(--ink);
+    box-shadow: 3px 3px 0 var(--edge-color);
+    font-family: var(--font-accent);
+    font-size: clamp(1.2rem, 3vw, 1.75rem);
+    font-weight: 400;
+    line-height: 1.1;
+    transform: rotate(1.5deg);
+  }
+
+  .dt-main {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--side);
+    gap: 2.5rem;
+    align-items: start;
+    max-width: 1400px;
+    margin: 0 auto;
+  }
+
+  .dt-print {
+    --mat: 10px; /* the paper frame's width */
+
+    position: relative;
+    justify-self: center;
+    width: fit-content;
+    margin: 0;
+    transform: rotate(var(--tilt));
+  }
+
+  /* Sized off the screen, not the column, so the frame always hugs the art */
+  .dt-print img {
+    display: block;
+    width: min(calc(100vw - var(--side) - 8rem), calc((100vh - 10rem) * var(--ratio)), 1100px);
+    aspect-ratio: var(--ratio);
+    object-fit: contain;
+    border: var(--mat) solid var(--paper);
+    border-radius: 6px;
+    background: var(--paper);
+    box-shadow: 10px 10px 0 var(--edge-color);
+  }
+
+  .dt-caption {
+    position: absolute;
+    left: 0.8rem;
+    bottom: -1.1rem;
+    display: flex;
+    align-items: baseline;
+    gap: 0.4rem;
+    padding: 0.35rem 0.85rem 0.2rem;
+    border-radius: 4px;
+    background: var(--accent-color);
+    color: var(--ink);
+    box-shadow: 3px 3px 0 var(--edge-color);
+    font-family: var(--font-accent);
+    letter-spacing: 0.02em;
+    transform: rotate(-2deg);
+  }
+
+  .dt-caption-of {
+    font-size: 0.8em;
+    opacity: 0.7;
+  }
+
+  /* The shots scroll inside a column exactly as tall as the big print beside them */
+  .dt-side {
+    position: relative;
+    align-self: stretch;
+  }
+
+  .dt-shots {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 1.1rem;
+    margin: 0;
+    padding: 0.4rem 0.7rem 1rem 0.3rem;
+    list-style: none;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--accent-color) transparent;
+  }
+
+  .dt-shot {
+    display: block;
+    width: 100%;
+    padding: 6px 6px 0.35rem;
+    border: none;
+    border-radius: 6px;
+    background: var(--paper);
+    color: var(--ink);
+    box-shadow: 4px 4px 0 var(--edge-color);
+    font-family: var(--font-accent);
+    font-size: 0.95rem;
+    letter-spacing: 0.02em;
+    cursor: pointer;
+    opacity: 0.65;
+    transform: rotate(-1.5deg);
+    transition:
+      opacity 0.2s ease,
+      transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1),
+      background-color 0.2s ease;
+  }
+
+  .dt-shots li:nth-child(even) .dt-shot {
+    transform: rotate(1.5deg);
+  }
+
+  .dt-shots li .dt-shot:hover {
+    opacity: 1;
+    transform: rotate(0deg) scale(1.03);
+  }
+
+  .dt-shots li .dt-shot.is-active {
+    background: var(--accent-color);
+    opacity: 1;
+    transform: rotate(0deg);
+  }
+
+  .dt-shot img {
+    display: block;
+    width: 100%;
+    aspect-ratio: var(--ratio);
+    margin-bottom: 0.3rem;
+    border-radius: 3px;
+    object-fit: cover;
+    pointer-events: none;
+  }
+
+  /* Draw out: the vector building itself up over the art, inside the paper frame */
+  .dt-draw {
+    position: absolute;
+    inset: var(--mat);
+    overflow: hidden;
+    border-radius: 2px;
+    background: color-mix(in srgb, var(--ink) 10%, var(--paper));
+  }
+
+  .dt-draw :global(svg) {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  /* On the print's bottom edge, across from the caption */
+  .dt-draw-play {
+    position: absolute;
+    right: 0.8rem;
+    bottom: -1.1rem;
+    transform: rotate(2deg);
+  }
+
   .lb :focus-visible {
     outline: 3px solid var(--accent-color);
     outline-offset: 3px;
@@ -2315,6 +2700,42 @@
       padding-top: 1rem;
       padding-bottom: calc(0.9rem + env(safe-area-inset-bottom));
     }
+
+    /* Details in one column: the print, the shots in a sideways row, then the vector */
+    .lb-details {
+      padding: 0.8rem 0.9rem 3rem;
+    }
+
+    .dt-head {
+      padding-right: 8.5rem;
+      margin-bottom: 1.6rem;
+    }
+
+    .dt-main {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 2.2rem;
+    }
+
+    .dt-print {
+      --mat: 6px;
+    }
+
+    .dt-print img {
+      width: min(calc(100vw - 2.6rem), calc((100vh - 12rem) * var(--ratio)));
+      box-shadow: 6px 6px 0 var(--edge-color);
+    }
+
+    .dt-shots {
+      position: static;
+      flex-direction: row;
+      overflow-x: auto;
+      overflow-y: hidden;
+    }
+
+    .dt-shots li {
+      flex: 0 0 104px;
+    }
+
   }
 
   /* Narrow phones: the labels shrink to their icons (the text stays for screen readers) */
@@ -2357,6 +2778,7 @@
     .lb-strip,
     .hang-tag,
     .thumb,
+    .dt-shot,
     .tag-more,
     .tag-chevron,
     .print::before,

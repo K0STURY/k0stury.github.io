@@ -1,5 +1,5 @@
 ---
-import getAllArt, { type Artwork } from "@api/art";
+import getAllArt from "@api/art";
 import sortByDesc from "src/helpers/utils";
 import { THUMB_WIDTH } from "src/helpers/art-images";
 import { getLightboxImages } from "src/helpers/lightbox-images";
@@ -11,9 +11,7 @@ import { HEART_PATH } from "src/helpers/likes";
 
 const BATCH_SIZE = 30;
 
-let arts = await Astro.glob<Artwork>("../assets/showcase/*.png").then((data) =>
-  getAllArt(data),
-);
+let arts = await getAllArt();
 
 arts = arts.sort(sortByDesc);
 

@@ -22,10 +22,10 @@ export function getArtPanel(id: number): Promise<ArtBox | null> {
 }
 
 async function findPanel(id: number): Promise<ArtBox | null> {
-  const file = fs.readdirSync(SHOWCASE).find((f) => f.startsWith(`${id}-`));
-  if (!file) return null;
+  const file = path.join(SHOWCASE, String(id), "HERO.png");
+  if (!fs.existsSync(file)) return null;
 
-  const { data, info } = await sharp(path.join(SHOWCASE, file))
+  const { data, info } = await sharp(file)
     .resize({ width: SAMPLE })
     .removeAlpha()
     .raw()
