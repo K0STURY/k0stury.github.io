@@ -86,7 +86,12 @@
     partner
   );
 
-  $: hasExtras = !!(currentImage?.wips?.length || currentImage?.vector);
+  // Details is for WIP shots (and the vector, when there are some). A vector on its own plays
+  // Draw out right on the main print instead.
+  $: hasExtras = !!currentImage?.wips?.length;
+  $: drawHere = !!currentImage?.vector && !hasExtras;
+  // Another piece, or comparing: whatever was drawing out stops
+  $: currentOrig, comparing, stopDrawOut();
   $: detailShots = currentImage
     ? [
         { src: currentImage.src, fullSrc: currentImage.fullSrc, label: "Finished" },
@@ -1392,8 +1397,22 @@
             {/if}
           </div>
 
-          {#if partner || canLike || hasExtras}
+          {#if drawPlaying && drawHere && !details}
+            <div class="dt-draw dt-draw--main" bind:this={drawEl} aria-hidden="true"></div>
+          {/if}
+
+          {#if partner || canLike || hasExtras || drawHere}
             <div class="print-actions">
+              {#if drawHere && !comparing}
+                <button class="lb-label" class:is-on={drawPlaying} on:click={playDrawOut}>
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M12 20h9"></path>
+                    <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"></path>
+                  </svg>
+                  <span class="lb-label-text">Draw out</span>
+                </button>
+              {/if}
+
               {#if hasExtras}
                 <button class="lb-label lb-more" bind:this={detailsButtonEl} on:click={openDetails}>
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -2596,6 +2615,13 @@
     overflow: hidden;
     border-radius: 2px;
     background: color-mix(in srgb, var(--ink) 10%, var(--paper));
+  }
+
+  /* On the main print: right over the art, inside the frame (which is the print's border) */
+  .dt-draw--main {
+    --mat: 0px;
+
+    z-index: 1;
   }
 
   .dt-draw :global(svg) {

@@ -4,7 +4,7 @@ import { quirkShapes } from "src/helpers/quirks";
 
 // Every piece is a folder in src/assets/showcase, named by its ID:
 //   HERO.png          the finished piece (a folder without one is skipped)
-//   VECTOR.svg        its vector: Draw out in the viewer's Details, and exact palette colours (optional)
+//   VECTOR.svg        its vector: Draw out in the viewer, and exact palette colours (optional)
 //   1.png, 2.png...   work-in-progress shots, oldest first, shown in Details (optional)
 // `npm run sync:artwork` files a loose export (123-name.png) into its folder as HERO.png.
 const heroFiles = import.meta.glob<{ default: ImageMetadata }>("../assets/showcase/*/HERO.png");
