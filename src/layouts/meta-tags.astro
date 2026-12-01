@@ -12,6 +12,7 @@ export interface PageMeta {
   image?: ImageMetadata;
   imageAlt?: string;
   article?: boolean;
+  noindex?: boolean; // kept out of search results (the tools, while they're just for me)
 }
 
 interface Props {
@@ -59,6 +60,7 @@ const imageAlt = page
 <title>{title}</title>
 <meta name="title" content={title} />
 <meta name="description" content={description} />
+{page?.noindex && <meta name="robots" content="noindex" />}
 
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
