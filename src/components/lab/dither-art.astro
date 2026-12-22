@@ -1,0 +1,145 @@
+---
+// A piece in two-tone ordered dither, with a lens that shows its real colours wherever the pointer
+// is. Fills whatever box it's given (cropped to cover, centred); clicking it opens the piece.
+interface Props {
+  id: number;
+  src: string; // the full-size image
+  title: string;
+  tones?: [string, string]; // dim and light dots; the darkest parts stay blank
+  zoom?: number; // closer in than "cover", for a small box: more detail, fewer dots on background
+  focus?: [number, number]; // what the zoom closes in on, as fractions of the box (0.5, 0.3: upper middle)
+  class?: string;
+}
+const { id, src, title, tones = ["#4d4856", "#d8d2c6"], zoom = 1, focus = [0.5, 0.5], class: className } = Astro.props;
+---
+
+<div
+  class:list={["dither", className]}
+  data-art={id}
+  data-tones={JSON.stringify(tones)}
+  data-zoom={zoom}
+  data-focus={JSON.stringify(focus)}
+  style={`--zoom:${zoom}; --fx:${focus[0] * 100}%; --fy:${focus[1] * 100}%`}
+  role="img"
+  aria-label={`${title}, in dither. Move over it to see it in colour.`}
+>
+  <canvas aria-hidden="true"></canvas>
+  <img class="dither-lens" src={src} alt="" />
+</div>
+
+<script>
+  // Two-tone ordered dither: each 4px cell is blank, dim or light, by brightness against a Bayer grid
+  const BAYER = [
+    [0, 8, 2, 10],
+    [12, 4, 14, 6],
+    [3, 11, 1, 9],
+    [15, 7, 13, 5],
+  ];
+  const CELL = 4;
+
+  function dither(el: HTMLElement) {
+    const canvas = el.querySelector("canvas")!;
+    const img = el.querySelector<HTMLImageElement>(".dither-lens")!;
+    const tones = [null, ...JSON.parse(el.dataset.tones!)];
+    const zoom = Number(el.dataset.zoom);
+    const [fx, fy] = JSON.parse(el.dataset.focus!);
+    const draw = () => {
+      const w = el.clientWidth;
+      const h = el.clientHeight;
+      if (!w || !h) return;
+      const cols = Math.ceil(w / CELL);
+      const rows = Math.ceil(h / CELL);
+      // The piece placed the same way the lens image is: cover, centred, then zoomed about the focus
+      const small = Object.assign(document.createElement("canvas"), { width: cols, height: rows });
+      const sctx = small.getContext("2d", { willReadFrequently: true })!;
+      const scale = Math.max(cols / img.naturalWidth, rows / img.naturalHeight);
+      const [w0, h0] = [img.naturalWidth * scale, img.naturalHeight * scale];
+      const [px0, py0] = [fx * cols, fy * rows];
+      sctx.drawImage(img, px0 + ((cols - w0) / 2 - px0) * zoom, py0 + ((rows - h0) / 2 - py0) * zoom, w0 * zoom, h0 * zoom);
+      const px = sctx.getImageData(0, 0, cols, rows).data;
+
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext("2d")!;
+      for (let y = 0; y < rows; y++) {
+        for (let x = 0; x < cols; x++) {
+          const i = (y * cols + x) * 4;
+          const light = (0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2]) / 255;
+          const level = Math.min(2, Math.floor(light * 2 + (BAYER[y % 4][x % 4] + 0.5) / 16));
+          if (!tones[level]) continue;
+          ctx.fillStyle = tones[level];
+          ctx.fillRect(x * CELL, y * CELL, CELL - 1, CELL - 1);
+        }
+      }
+    };
+    const start = () => {
+      draw();
+      new ResizeObserver(draw).observe(el);
+    };
+    if (img.complete && img.naturalWidth) start();
+    else img.addEventListener("load", start, { once: true });
+  }
+
+  const all = [...document.querySelectorAll<HTMLElement>(".dither")];
+  all.forEach(dither);
+
+  // The lens follows the pointer anywhere on the page, so it still works where text sits on top
+  // of the dither (the sidebar version)
+  document.addEventListener("pointermove", (e) => {
+    for (const el of all) {
+      const r = el.getBoundingClientRect();
+      const inside = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+      el.classList.toggle("is-lit", inside);
+      if (inside) {
+        el.style.setProperty("--x", `${e.clientX - r.left}px`);
+        el.style.setProperty("--y", `${e.clientY - r.top}px`);
+      }
+    }
+  });
+</script>
+
+<style>
+  .dither {
+    --x: -200px;
+    --y: -200px;
+
+    position: relative;
+    overflow: hidden;
+    cursor: zoom-in;
+  }
+
+  canvas,
+  .dither-lens {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+
+  .dither-lens {
+    object-fit: cover;
+    transform: scale(var(--zoom));
+    transform-origin: var(--fx) var(--fy);
+    /* The mask is drawn before the zoom, so the pointer is taken back into unzoomed space */
+    --lens: radial-gradient(
+      circle calc(110px / var(--zoom)) at calc(var(--fx) + (var(--x) - var(--fx)) / var(--zoom))
+        calc(var(--fy) + (var(--y) - var(--fy)) / var(--zoom)),
+      #000 98%,
+      transparent 100%
+    );
+    mask-image: var(--lens);
+    -webkit-mask-image: var(--lens);
+    opacity: 0;
+    transition: opacity 0.2s ease;
+  }
+
+  .dither.is-lit .dither-lens {
+    opacity: 1;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .dither-lens {
+      transition: none;
+    }
+  }
+</style>

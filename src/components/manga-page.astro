@@ -1,0 +1,255 @@
+---
+// A break in the gallery's grid laid out like a manga page: five pieces cropped tight into inked
+// panels on paper, in black and white but for the lead, and read from the right. Reaching for a
+// panel colours it in. The panels stand in for those pieces' own tiles while the gallery shows
+// everything (see data-band in src/scripts/gallery-filter.ts), and come in one after another as the
+// page is scrolled to (src/scripts/panels.ts). A lead piece with a CUTOUT.png steps out of its panel:
+// the panel is just colour and tone then, with the cut-out standing in front of it.
+import type { Piece } from "src/helpers/pieces";
+import { getCutout } from "src/helpers/cutouts";
+import { LOOK_AT, mangaPage } from "src/helpers/manga-layout";
+
+interface Props {
+  pieces: Piece[]; // five
+  indexes: number[]; // each one's place in the gallery
+  number: number; // which manga page this is: they take turns with the layouts
+  backdrop?: string; // behind a cut-out; the lead piece's boldest colour if left out
+}
+const { pieces, indexes, number, backdrop = Astro.props.pieces[0].accent } = Astro.props;
+const { desk, phone } = mangaPage(number);
+
+const figure = await getCutout(pieces[0].id, 1000);
+
+const place = (i: number) => {
+  const look = LOOK_AT[pieces[i].id];
+  const [d, p] = [desk.panels[i], phone.panels[i]];
+  return `--box:${d.box};--w:${d.w};--h:${d.h};--cut:${d.cut};--at:${look ?? d.at};--p-box:${p.box};--p-w:${p.w};--p-h:${p.h};--p-cut:${p.cut};--p-at:${look ?? p.at}`;
+};
+---
+
+<div
+  class="tile manga"
+  data-band
+  style={`--ratio:${desk.ratio};--p-ratio:${phone.ratio};--edge:${pieces[0].accent}`}
+>
+  <div class="manga-page">
+    {
+      pieces.map((p, i) => (
+        <>
+        <button
+          class:list={["panel", i > 0 && "panel--inked"]}
+          type="button"
+          data-panel
+          data-index={indexes[i]}
+          data-id={p.id}
+          data-art={p.id}
+          data-lightbox-index={indexes[i]}
+          aria-label={p.title}
+          style={place(i)}
+        >
+          <span class="panel-art">
+            {i === 0 && figure ? (
+              <span class="backdrop" style={`--backdrop:${backdrop}`} />
+            ) : (
+              <img src={desk.panels[i].big ? p.full : p.thumb} alt="" loading="lazy" decoding="async" />
+            )}
+          </span>
+        </button>
+        {i === 0 && figure && (
+          <span class:list={["figure", desk.panels[0].tall && "figure--tall"]} data-panel style={place(0)} aria-hidden="true">
+            <img src={figure.src} alt="" loading="lazy" decoding="async" />
+          </span>
+        )}
+        </>
+      ))
+    }
+  </div>
+</div>
+
+<style>
+  .manga {
+    grid-column: 1 / -1;
+    width: 100vw;
+    margin-inline: calc(50% - 50vw);
+    padding: calc(var(--slant) + 25px) 0; /* clear of the slanted edges, drawn by app-home.astro */
+    overflow-x: clip; /* only sideways: a figure can reach out over the top */
+    --sheet: var(--text-color);
+  }
+
+  .manga-page {
+    position: relative;
+    aspect-ratio: var(--ratio);
+  }
+
+  /* A panel is its cut shape in ink, with the art a pen line's width inside it */
+  .panel {
+    position: absolute;
+    inset: var(--box);
+    width: var(--w);
+    height: var(--h);
+    padding: 0;
+    border: none;
+    background: #111;
+    clip-path: var(--cut);
+  }
+
+  button.panel {
+    cursor: zoom-in;
+  }
+
+  .is-waiting {
+    opacity: 0;
+  }
+
+  .panel-art {
+    position: absolute;
+    inset: 3px;
+    display: block;
+    overflow: hidden;
+    clip-path: var(--cut);
+  }
+
+  .backdrop {
+    position: absolute;
+    inset: 0;
+    background:
+      radial-gradient(circle, rgb(0 0 0 / 0.2) 1.6px, transparent 2.1px) 0 0 / 9px 9px,
+      linear-gradient(112deg, var(--backdrop) 46%, oklch(from var(--backdrop) calc(l * 0.88) c h) 46%);
+  }
+
+  /* The cut-out stands on its panel's bottom edge, and is only cut off there */
+  .figure {
+    position: absolute;
+    inset: var(--box);
+    z-index: 2;
+    width: var(--w);
+    height: var(--h);
+    pointer-events: none;
+    clip-path: inset(-60% -60% 3px);
+  }
+
+  .figure img {
+    position: absolute;
+    top: -17%;
+    left: 50%;
+    width: auto;
+    max-width: none;
+    height: 235%;
+    translate: -50% 0;
+    transform-origin: 50% 60%;
+    transition: scale 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  .figure--tall img {
+    top: -15%;
+    height: 122%;
+  }
+
+  .panel:is(:hover, :focus-visible) + .figure img {
+    scale: 1.03;
+  }
+
+  /* While it's open in the viewer, its panel is away, and so is the figure */
+  .panel[style*="visibility: hidden"] + .figure {
+    visibility: hidden;
+  }
+
+  .panel img {
+    display: block;
+    width: 100%;
+    height: 112%;
+    object-fit: cover;
+    object-position: 50% var(--at);
+    transition:
+      scale 0.35s cubic-bezier(0.2, 0.8, 0.2, 1),
+      filter 0.35s ease;
+  }
+
+  /* Black and white under a fine tone, until it's reached for */
+  .panel--inked:not(:hover, :focus-visible) img {
+    filter: grayscale(1) contrast(1.3) brightness(1.06);
+  }
+
+  .panel--inked .panel-art::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    background: radial-gradient(circle, #111 0.9px, transparent 1.3px) 0 0 / 5px 5px;
+    mask-image: linear-gradient(200deg, transparent 35%, #000);
+    -webkit-mask-image: linear-gradient(200deg, transparent 35%, #000);
+    opacity: 0.55;
+    transition: opacity 0.35s ease;
+  }
+
+  .panel--inked:is(:hover, :focus-visible) .panel-art::before {
+    opacity: 0;
+  }
+
+  .panel:hover img,
+  .panel:focus-visible img {
+    scale: 1.06;
+  }
+
+  /* An outline would be cut off with the corners: the pen line lights up instead */
+  .panel:focus-visible {
+    outline: none;
+    background: var(--accent-color);
+  }
+
+  /* The art drifts inside its panel as the page scrolls by */
+  @supports (animation-timeline: view()) {
+    @media (prefers-reduced-motion: no-preference) {
+      .panel img {
+        animation: drift linear both;
+        animation-timeline: view();
+      }
+    }
+  }
+
+  @keyframes drift {
+    from { transform: translateY(0); }
+    to { transform: translateY(-10%); }
+  }
+
+  @media (max-width: 640px) {
+    .manga-page {
+      aspect-ratio: var(--p-ratio);
+    }
+
+    .panel {
+      inset: var(--p-box);
+      width: var(--p-w);
+      height: var(--p-h);
+      clip-path: var(--p-cut);
+    }
+
+    .figure {
+      inset: var(--p-box);
+      width: var(--p-w);
+      height: var(--p-h);
+    }
+
+    .figure img {
+      top: -17%;
+      height: 235%;
+    }
+
+    .panel-art {
+      inset: 2px;
+      clip-path: var(--p-cut);
+    }
+
+    .panel img {
+      object-position: 50% var(--p-at);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .panel img,
+    .figure img,
+    .panel-art::before {
+      transition: none;
+    }
+  }
+</style>

@@ -1,6 +1,7 @@
 import { getImage } from "astro:assets";
 import getAllArt from "@api/art";
 import { getLightboxImages } from "./lightbox-images";
+import { readColors } from "./art-color";
 import links from "@data/challenge.json";
 
 // The 100-day challenge (/100-days): one file per piece in src/assets/challenge, named
@@ -18,6 +19,7 @@ export type ChallengePiece = {
   height: number;
   index: number; // into the lightbox's images
   label: string; // "Day 62, piece 3 of 4"
+  accent: string; // its boldest colour, for the block behind it
   featured: boolean; // also in the gallery: pinned up bigger on the wall
 };
 
@@ -57,12 +59,15 @@ export async function getChallenge() {
   const galleryById = new Map(gallery.map((art) => [art.id, art]));
   const linkMap = links as Record<string, number>;
 
+  const colors = await readColors(new Map(files.map((f) => [f.file, `src/assets/challenge/${f.file}.png`])));
+
   const pieces: ChallengePiece[] = [];
   const images: ViewerImage[] = [];
 
   for (const [i, f] of files.entries()) {
     const ratio = f.width / f.height;
     const parts = partsPerDay.get(f.day)!;
+    const { accent } = colors.get(f.file)!;
     const label = parts > 1 ? `Day ${f.day}, piece ${f.part} of ${parts}` : `Day ${f.day}`;
 
     const [thumb, full] = await Promise.all([
@@ -94,6 +99,7 @@ export async function getChallenge() {
         date: "",
         redrawOf: null,
         panel: null,
+        accent,
         page: `/100-days#day-${f.day}`,
       });
     }
@@ -108,6 +114,7 @@ export async function getChallenge() {
       height: f.height,
       index: i,
       label: linked?.title ? `${label}: ${linked.title}` : label,
+      accent,
       featured: Boolean(linked),
     });
   }

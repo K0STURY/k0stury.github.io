@@ -1,12 +1,15 @@
 ---
+// The home page: the site as an app (src/components/app-home.astro). The viewer also opens shared
+// links, /?art=<id>, so it holds every piece.
 import BaseLayout from "@layouts/base-layout.astro";
-import HeroCollage from "@components/hero-collage.astro";
-import AboutSection from "@components/about-section.astro";
-import Gallery from "@components/gallery.astro";
+import AppHome from "@components/app-home.astro";
+import Lightbox from "@components/lightbox.svelte";
+import { getPieces } from "src/helpers/pieces";
+
+const { pieces, images } = await getPieces();
 ---
 
-<BaseLayout>
-  <HeroCollage slot="banner" />
-  <AboutSection />
-  <Gallery />
+<BaseLayout footer={false}>
+  <AppHome pieces={pieces} painted />
+  <Lightbox images={images} client:load />
 </BaseLayout>

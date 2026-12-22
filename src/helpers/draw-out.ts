@@ -6,7 +6,8 @@
 //
 // It's all Web Animations on the svg in the page, so it can be played, paused or scrubbed (the tool
 // holds every animation at a time it picks). Used by /playground, /tools/draw-out (where every
-// option can be changed) and the lightbox (on the print, or in Details), which uses the defaults.
+// option can be changed) and the lightbox (on the print, or in Details), which plays it as a manga
+// page: every shape cut in with a hard slanted edge.
 
 export const SHAPES = "path, rect, circle, ellipse, polygon, polyline, line";
 // Shapes in here are definitions (masks, clip shapes...), not drawn as they are
@@ -16,11 +17,13 @@ const NS = "http://www.w3.org/2000/svg";
 
 const SETTLE = 1250; // ms from the last part starting to the glint
 // How long a part takes to paint in, by how: ms at normal speed, plus this much more for a part as big as the art
-const PAINT = { drip: [550, 500], bloom: [500, 500], splat: [650, 500], brush: [600, 700], vector: [600, 700], ink: [650, 700] } as const;
+const PAINT = { drip: [550, 500], bloom: [500, 500], splat: [650, 500], brush: [600, 700], vector: [600, 700], manga: [300, 260], ink: [650, 700] } as const;
 
-/** What /tools/draw-out can change. The lightbox uses the defaults. */
+const PAGE_IN = 400; // manga: ms for the lightbox's empty page to arrive, before the first colour
+
+/** What /tools/draw-out can change (all but the manga style, which is the lightbox's). */
 export type DrawOptions = {
-  style: "mix" | "bloom" | "drip" | "splat" | "brush" | "vector"; // mix: big parts drip, small ones bloom
+  style: "mix" | "bloom" | "drip" | "splat" | "brush" | "vector" | "manga"; // mix: big parts drip, small ones bloom
   speed: number; // 1 is normal, 2 twice as fast
   split: number; // parts bigger than this (share of the art, across) drip, the rest bloom
   bounce: number; // how far the details overshoot as they land (0.08 is 8%); 0 for none
@@ -100,6 +103,13 @@ const blob = (r: number, run: number, seed: number) => {
   return `polygon(${points.join(", ")})`;
 };
 
+// The slash: a hard slanted edge crossing the part, from the left or from the right
+const slash = (edge: number, side: number) => `polygon(${side}% -20%, ${edge}% -20%, ${edge - 30}% 120%, ${side}% 120%)`;
+const SLASHES = [
+  [slash(-10, -40), slash(150, -40)],
+  [slash(140, 140), slash(-10, 140)],
+];
+
 function* ancestors(el: Element) {
   for (let at: Element | null = el; at && at.tagName.toLowerCase() !== "svg"; at = at.parentElement) yield at;
 }
@@ -176,7 +186,8 @@ export function drawOut(svg: SVGSVGElement, skip: (el: Element) => boolean = () 
   const scale = Math.hypot(svg.getScreenCTM()!.a, svg.getScreenCTM()!.b);
   const artArea = vb.width * scale * vb.height * scale;
   // With inking on, the line art goes first
-  const inks = new Set(ink && !still ? lineArt(units) : []);
+  const manga = style === "manga";
+  const inks = new Set(ink && !manga && !still ? lineArt(units) : []);
   const ordered = [...units.filter((u) => inks.has(u)), ...units.filter((u) => !inks.has(u))];
   // Each part's size (by the whole group, shading and all), how it paints in, and for how long
   const sizes = ordered.map((unit) => {
@@ -190,7 +201,7 @@ export function drawOut(svg: SVGSVGElement, skip: (el: Element) => boolean = () 
   });
   // When each starts: spread over a few seconds in the rhythm asked for, then held back for the
   // parts-at-once limit and (with the shading apart) until its shape is done
-  const planned = schedule(ordered.length, ms(Math.min(Math.max(units.length * 180, 2500), 6000)), rhythm, bpm);
+  const planned = schedule(ordered.length, ms(Math.min(Math.max(units.length * 180, 2500), 6000)), rhythm, bpm).map((t) => (manga && !still ? t + ms(PAGE_IN) : t));
   const after = shadingApart ? shapesUnder(ordered, svg) : [];
   const starts = still ? planned : queue(planned, lasts, atOnce || Infinity, bpm, after);
   const inked: { flat: SVGGeometryElement; delay: number; duration: number }[] = [];
@@ -199,7 +210,7 @@ export function drawOut(svg: SVGSVGElement, skip: (el: Element) => boolean = () 
   const painting = ordered.flatMap((unit, k) => {
     const delay = starts[k];
     const appear = unit.animate([{ opacity: 0 }, { opacity: getComputedStyle(unit).opacity }], {
-      duration: ms(still ? 400 : 200),
+      duration: still ? ms(400) : manga ? 1 : ms(200),
       delay,
       easing: "ease-out",
       fill: "backwards",
@@ -227,6 +238,7 @@ export function drawOut(svg: SVGSVGElement, skip: (el: Element) => boolean = () 
       }
       // Not a path it can build (a rectangle, a placed image, a path with arcs): it blooms in instead
     }
+    if (kind === "manga") return [appear, ...reveal(SLASHES[k % 2], "cubic-bezier(0.6, 0, 0.2, 1)"), ...springs()];
     if (kind === "drip") return [appear, ...reveal([drip(0), drip(125)], "cubic-bezier(0.5, 0, 0.3, 1)")];
     if (kind === "splat") return [appear, ...reveal([blob(0, 0, k), blob(84, 0.2, k), blob(105, 1.2, k)], "cubic-bezier(0.25, 1, 0.4, 1)"), ...springs()];
     if (kind === "brush") return [appear, ...(ownClip ? [] : brushIn(unit, defs, delay, duration, k)), ...springs()];

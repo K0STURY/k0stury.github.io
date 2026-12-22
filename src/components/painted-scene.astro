@@ -1,0 +1,160 @@
+---
+// A flat, hard-edged backdrop made from a piece, the way the pieces themselves are finished (see
+// /process): angular planes in shades of its boldest colour, a big faded copy of it, and manga
+// tone over the top, cut off along a slanted bottom edge with a pair of horns. Fills its positioned parent, behind the content.
+interface Props {
+  src: string;
+  color: string;
+  slim?: boolean; // a low band, for the top of the other pages: a plain slant, no horns
+}
+const { src, color, slim = false } = Astro.props;
+---
+
+<div class:list={["scene", slim && "scene--slim"]} style={`--tone:${color}`} aria-hidden="true">
+  <div class="rim"></div>
+  <div class="paint">
+    <div class="plane"></div>
+    <div class="ghost"><img src={src} alt="" decoding="async" /></div>
+    <div class="sliver"></div>
+    <div class="dots"></div>
+  </div>
+  <svg width="0" height="0">
+    <clipPath id="scene-cut" clipPathUnits="objectBoundingBox">
+      <path d="M0 0H1V.85L.87 .866C.9 .83 .905 .775 .885 .72C.882 .785 .865 .83 .835 .871L.795 .876C.765 .84 .748 .795 .745 .735C.725 .79 .73 .845 .76 .881L0 .98Z" />
+    </clipPath>
+  </svg>
+</div>
+
+<style>
+  .scene {
+    /* Shades of the piece's colour, held dark enough for the cream text on them */
+    --deep: oklch(from var(--tone) 0.31 min(c, 0.1) var(--shade-hue));
+    --mid: oklch(from var(--tone) 0.38 min(c, 0.12) var(--shade-hue));
+
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+  }
+
+  .scene > svg {
+    position: absolute;
+  }
+
+  .rim,
+  .paint {
+    position: absolute;
+    inset: 0;
+  }
+
+  .scene > :is(.rim, .paint) {
+    clip-path: url(#scene-cut);
+  }
+
+  /* A second sheet in the full colour, showing under the cut */
+  .rim {
+    background: var(--tone);
+    transform: translateY(14px);
+  }
+
+  .paint {
+    background: var(--deep);
+  }
+
+  .paint > * {
+    position: absolute;
+    inset: 0;
+  }
+
+  .plane {
+    background: var(--mid);
+    clip-path: polygon(0 0, 46% 0, 26% 100%, 0 100%);
+  }
+
+  .sliver {
+    background: var(--tone);
+    clip-path: polygon(87% 0, 88.6% 0, 74.6% 100%, 73% 100%);
+  }
+
+  .ghost {
+    overflow: hidden;
+    background: var(--mid);
+    clip-path: polygon(88.6% 0, 100% 0, 100% 100%, 74.6% 100%);
+  }
+
+  .ghost img {
+    position: absolute;
+    top: 50%;
+    left: 90%;
+    width: auto;
+    max-width: none;
+    height: 118%;
+    aspect-ratio: 1;
+    object-fit: cover;
+    transform: translate(-50%, -46%);
+    filter: grayscale(1) contrast(1.15);
+    mix-blend-mode: luminosity;
+    opacity: 0.4;
+    transition: opacity 0.4s ease;
+  }
+
+  .scene.is-changing .ghost img {
+    opacity: 0;
+  }
+
+  .dots {
+    background: rgb(0 0 0 / 0.26);
+    mask: url("/screentone.svg") left bottom / 560px auto no-repeat;
+    -webkit-mask: url("/screentone.svg") left bottom / 560px auto no-repeat;
+  }
+
+  .rim,
+  .paint,
+  .plane,
+  .sliver,
+  .ghost {
+    transition: background-color 0.9s ease;
+  }
+
+  /* Narrow: the text runs over all of it, so it's quieter, and there's no room for the horns */
+  @media (max-width: 820px) {
+    .sliver {
+      display: none;
+    }
+
+    .scene > :is(.rim, .paint) {
+      clip-path: polygon(0 0, 100% 0, 100% 91%, 0 98%);
+    }
+
+    .ghost {
+      clip-path: polygon(83% 0, 100% 0, 100% 100%, 53% 100%);
+    }
+
+    .ghost img {
+      left: 78%;
+      height: 90%;
+      opacity: 0.16;
+    }
+  }
+
+  .scene--slim > :is(.rim, .paint) {
+    clip-path: polygon(0 0, 100% 0, 100% calc(100% - 4.4vw - 14px), 0 calc(100% - 14px));
+  }
+
+  .scene--slim .ghost img {
+    top: 0;
+    width: max(38vw, 340px);
+    height: 100%;
+    aspect-ratio: auto;
+    object-position: 50% 22%;
+    transform: translateX(-50%);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .paint,
+    .paint *,
+    .rim {
+      transition: none;
+    }
+  }
+</style>

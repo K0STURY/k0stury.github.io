@@ -8,7 +8,7 @@
 //
 // A line of images is a paragraph of nothing but images (each may be wrapped in a link);
 // a caption is a paragraph right after it that's only *italic*.
-// Sections without one are left exactly as they are. Only standalone pages
+// Sections without one just get wrapped: <section class="text-section">. Only standalone pages
 // (src/content/pages, like /process) get this; dev log posts keep their images inline.
 
 const isElement = (node, tag) => node?.type === "element" && (!tag || node.tagName === tag);
@@ -54,7 +54,7 @@ export default function rehypeArtSections() {
     }
 
     tree.children = sections.flatMap((nodes) => {
-      if (!nodes.some(isArtRow)) return nodes;
+      if (!nodes.some(isArtRow)) return isElement(nodes[0], "h2") ? [element("section", "text-section", nodes)] : nodes;
 
       const text = [];
       const art = [];

@@ -22,17 +22,17 @@
   font-weight: 700;
 }
 
-/* Sections: Luckiest Guy, with a strip of accent tape underneath */
+/* Sections: Luckiest Guy, over a slanted cut of the accent colour */
 .prose h2 {
   position: relative;
   margin-top: 2.8em;
   padding-bottom: 0.45em;
   color: var(--text-color);
   font-family: var(--font-accent);
-  font-size: 2rem;
+  font-size: 2.3rem;
   font-weight: 400;
-  line-height: 1.1;
-  letter-spacing: 0.01em;
+  line-height: 1.05;
+  letter-spacing: 0;
 }
 
 .prose h2::after {
@@ -40,16 +40,15 @@
   position: absolute;
   left: 0;
   bottom: 0;
-  width: 3.25rem;
-  height: 6px;
-  border-radius: 2px;
+  width: 7rem;
+  height: 9px;
   background: var(--accent-color);
-  transform: rotate(-1.5deg);
+  clip-path: polygon(0 40%, 100% 0, 97% 60%, 0 100%);
 }
 
-/* Jumping to a section stops below the fixed nav, not under it */
+/* Jumping to a section stops below the menu bar, not under it */
 .prose :is(h2, h3, h4) {
-  scroll-margin-top: 6rem;
+  scroll-margin-top: 4rem;
 }
 
 .prose h3 {
@@ -120,10 +119,8 @@
   height: 0.95em;
   margin-right: 0.35em;
   border: 2px solid var(--text-color);
-  border-radius: 4px;
-  box-shadow: 2px 2px 0 var(--edge-color);
+  border-radius: 50%;
   vertical-align: -0.12em;
-  transform: rotate(-6deg);
 }
 
 /* A line that's only italic or bold (like "Code Example" above a snippet) reads as a caption */
@@ -147,30 +144,15 @@
   font-size: 0.86em;
 }
 
-/* --- Code: a slip taped down on the desk, with a header strip for its language and the copy button --- */
+/* --- Code: a dark panel, with a header strip for its language and the copy button --- */
 .prose .code-slip {
   position: relative;
   margin-top: 1.75em;
   margin-bottom: 1.75em;
   padding-top: 2.6rem;
   border: 1px solid rgba(244, 240, 232, 0.08);
-  border-radius: 8px;
-  background: var(--panel-color);
-  box-shadow: 6px 6px 0 var(--edge-color);
-}
-
-/* Tape */
-.prose .code-slip::before {
-  content: "";
-  position: absolute;
-  top: -9px;
-  left: 1.25rem;
-  z-index: 1;
-  width: 60px;
-  height: 18px;
-  border-radius: 2px;
-  background: color-mix(in srgb, var(--accent-color) 75%, transparent);
-  transform: rotate(-4deg);
+  border-radius: 16px;
+  background: rgb(33 30 39 / 0.86);
 }
 
 /* The line under the header strip */
@@ -187,7 +169,7 @@
 .prose .code-lang {
   position: absolute;
   top: 0.8rem;
-  left: calc(1.25rem + 60px + 0.75rem);
+  left: 1.35rem;
   color: var(--muted);
   font-size: 0.8rem;
   font-weight: 700;
@@ -198,22 +180,22 @@
   position: absolute;
   top: 0.5rem;
   right: 0.6rem;
-  padding: 0.2rem 0.65rem;
-  border: 1.5px solid rgba(244, 240, 232, 0.2);
-  border-radius: 4px;
-  background: transparent;
+  padding: 0.25rem 0.8rem;
+  border: none;
+  border-radius: 999px;
+  background: rgba(244, 240, 232, 0.1);
   color: var(--muted);
   font-family: inherit;
   font-size: 0.78rem;
-  font-weight: 700;
+  font-weight: 600;
   cursor: pointer;
-  transition: border-color 0.2s ease, color 0.2s ease;
+  transition: background-color 0.2s ease, color 0.2s ease;
 }
 
 .prose .code-copy:hover,
 .prose .code-copy:focus-visible {
-  border-color: var(--accent-color);
-  color: var(--accent-color);
+  background: var(--text-color);
+  color: var(--primary-color);
 }
 
 .prose pre {
@@ -246,7 +228,7 @@
   }
 
   .prose h2 {
-    font-size: 1.65rem;
+    font-size: 1.8rem;
   }
 
   .prose pre {
@@ -255,141 +237,272 @@
   }
 }
 
-/* --- Art beside the writing (sections built by src/plugins/rehype-art-sections.mjs) --- */
-.prose .art-text > * + * {
-  margin-top: 1.2em;
+/* --- Sections of a standalone page (built by src/plugins/rehype-art-sections.mjs) --- */
+.prose > section {
+  position: relative;
+  margin-top: 6rem;
 }
 
-/* The section, not its heading, keeps the space above, so the art lines up with the heading */
-.prose > .art-section {
-  margin-top: 5.6rem;
-}
-
+.prose > section > h2:first-child,
 .prose .art-text > h2:first-child {
   margin-top: 0;
 }
 
-.prose .art-stack {
-  width: 100%;
-  max-width: 26rem;
-  margin: 2.5rem auto 0;
+.prose > section h2 {
+  font-size: clamp(2.4rem, 4.4vw, 3.4rem);
 }
 
-@media (min-width: 900px) {
-  .prose .art-section {
-    display: grid;
-    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-    gap: 3.5rem;
-    align-items: start;
-  }
-
-  .prose .art-stack {
-    margin: 0.5rem 0 0;
-  }
+.prose .art-text > * + *,
+.prose .text-section > * + * {
+  margin-top: 1.2em;
 }
 
-/* The images: stickers pinned at odd angles, overlapping a little */
-.prose .art-row {
-  display: grid;
-  grid-auto-columns: minmax(0, 1fr);
-  grid-auto-flow: column;
-  gap: 1rem;
+/* A list of points: rows on a frosted panel */
+.prose > section ul {
+  padding: 0.3rem 1.3rem;
+  border: 1px solid rgb(244 240 232 / 0.08);
+  border-radius: 18px;
+  background: rgb(18 16 22 / 0.5);
+  list-style: none;
 }
 
-.prose .art-row > :is(img, a) {
-  position: relative;
-  display: block;
-  align-self: start;
-  border: 4px solid var(--text-color);
-  border-radius: 8px;
+.prose > section li {
+  margin: 0;
+  padding: 0.75rem 0;
+  line-height: 1.55;
+}
+
+.prose > section li + li {
+  border-top: 1px solid rgb(244 240 232 / 0.08);
+}
+
+/* Links out, in a list: pills */
+.prose > section li a[href^="http"] {
+  display: inline-block;
+  margin: 0.2rem 0.15rem;
+  padding: 0.25rem 0.85rem;
+  border-radius: 999px;
+  background: rgb(244 240 232 / 0.11);
+  color: var(--text-color);
+  font-size: 0.92em;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.prose > section li a[href^="http"]:hover {
   background: var(--text-color);
-  box-shadow: 5px 5px 0 var(--edge-color);
-  transform: rotate(var(--tilt, -3deg));
-  transition:
-    transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1),
-    box-shadow 0.25s ease;
+  color: var(--primary-color);
 }
 
-.prose .art-row > :nth-child(even) {
-  --tilt: 4deg;
+.prose .art-row {
+  margin: 0;
 }
 
 .prose .art-row img {
   display: block;
   width: 100%;
-  border-radius: 4px;
-}
-
-/* Just one: a smaller sticker, lined up with the right edge like the bigger stacks, tilting
-   the other way from one section to the next */
-.prose .art-row:has(> :only-child) {
-  max-width: 12.5rem;
-  margin-inline: auto;
-}
-
-.prose > .art-section:nth-of-type(even) .art-row > :only-child {
-  --tilt: 4deg;
-}
-
-@media (min-width: 900px) {
-  .prose .art-row:has(> :only-child),
-  .prose .art-row:has(> :only-child) + .art-caption {
-    max-width: 12.5rem;
-    margin-inline: auto 0;
-  }
-}
-
-/* Three of them: a loose triangle, two up top and the last one in front, lower down */
-.prose .art-row:has(> :nth-child(3):last-child) {
-  grid-template-columns: repeat(12, minmax(0, 1fr));
-  grid-template-rows: repeat(12, minmax(0, 1fr));
-  grid-auto-flow: row;
-  gap: 0;
-  aspect-ratio: 1;
-}
-
-.prose .art-row:has(> :nth-child(3):last-child) > :nth-child(1) {
-  --tilt: -7deg;
-  grid-area: 1 / 1 / 7 / 7;
-}
-
-.prose .art-row:has(> :nth-child(3):last-child) > :nth-child(2) {
-  --tilt: 6deg;
-  grid-area: 2 / 6 / 9 / 13;
-}
-
-.prose .art-row:has(> :nth-child(3):last-child) > :nth-child(3) {
-  --tilt: -2deg;
-  z-index: 1;
-  grid-area: 6 / 3 / 13 / 10;
-}
-
-/* Pointed at, any of them comes to the front and straightens up */
-.prose .art-row > :is(img, a):hover,
-.prose .art-row > a:focus-visible {
-  z-index: 2;
-  transform: rotate(0deg) scale(1.06);
-  box-shadow: 8px 8px 0 var(--accent-color);
-}
-
-.prose .art-row > a:focus-visible {
-  outline: 3px solid var(--accent-color);
-  outline-offset: 4px;
+  border-radius: 0;
 }
 
 .prose .art-caption {
-  margin-top: 1.25rem;
-  text-align: center;
+  margin-top: 1rem;
 }
 
-@media (max-width: 640px) {
-  .prose > .art-section {
-    margin-top: 4.6rem;
+/* One picture: a print ruled in ink, on a block of colour */
+.prose .art-row > :only-child {
+  display: block;
+  box-shadow: 12px 12px 0 var(--tone, var(--accent-color));
+  outline: 2px solid #111;
+  outline-offset: -2px;
+}
+
+.prose .art-row > img[alt*="app icon"] {
+  width: 8rem;
+  border-radius: 24%;
+  outline: none;
+  box-shadow: 0 14px 34px rgb(0 0 0 / 0.45);
+}
+
+@media (min-width: 900px) {
+  .prose .art-section {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: clamp(3rem, 6vw, 5.5rem);
+    align-items: center;
+  }
+
+  /* An app icon sits by its heading, before it */
+  .prose .art-section:has(img[alt*="app icon"]) {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 2.2rem;
+  }
+
+  .prose .art-section:has(img[alt*="app icon"]) .art-stack {
+    order: -1;
+  }
+
+  /* The heading beside what's under it */
+  .prose .text-section {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    column-gap: clamp(3rem, 6vw, 5.5rem);
+  }
+
+  .prose .text-section > * {
+    grid-column: 2;
+  }
+
+  .prose .text-section > h2 {
+    grid-column: 1;
+    grid-row: 1 / span 9;
+    align-self: start;
+  }
+
+  .prose .text-section > h2 + * {
+    margin-top: 0.4rem;
   }
 }
 
+@media (max-width: 899px) {
+  .prose .art-stack {
+    max-width: 34rem;
+    margin-top: 2.2rem;
+  }
+
+  .prose > section {
+    margin-top: 4.5rem;
+  }
+}
+
+/* Two or three pictures: the section becomes a band across the page, cut on the same slant as the
+   page's top, in shades of its --tone. Bands that follow each other are parted by a thin gutter. */
+.prose .art-section:has(.art-row > :nth-child(2)) {
+  --slant: 4.4vw;
+  --deep: oklch(from var(--tone) 0.27 min(c, 0.09) var(--shade-hue));
+  --mid: oklch(from var(--tone) 0.33 min(c, 0.11) var(--shade-hue));
+  --turn: 112deg;
+
+  isolation: isolate;
+  padding-block: calc(var(--slant) + 4rem);
+}
+
+.prose .art-section:has(.art-row > :nth-child(2))::before,
+.prose .art-section:has(.art-row > :nth-child(2))::after {
+  content: "";
+  position: absolute;
+  inset: 0 calc(50% - 50vw);
+  z-index: -1;
+  background: var(--tone);
+  clip-path: polygon(0 var(--slant), 100% 0, 100% calc(100% - var(--slant)), 0 100%);
+}
+
+.prose .art-section:has(.art-row > :nth-child(2))::after {
+  background: linear-gradient(var(--turn), var(--mid) 42%, var(--deep) 42%);
+  clip-path: polygon(0 calc(var(--slant) + 8px), 100% 8px, 100% calc(100% - var(--slant) - 8px), 0 calc(100% - 8px));
+}
+
+.prose .art-section:has(.art-row > :nth-child(2)) + .art-section:has(.art-row > :nth-child(2)) {
+  margin-top: calc(-1 * var(--slant) + 12px);
+}
+
+.prose .art-section:has(.art-row > :nth-child(2)) h2 {
+  padding-bottom: 0;
+}
+
+.prose .art-section:has(.art-row > :nth-child(2)) h2::after {
+  display: none;
+}
+
+/* The art swaps sides from one section to the next */
+@media (min-width: 900px) {
+  .prose .art-section:nth-of-type(even):has(.art-row > :nth-child(2)) {
+    --turn: -112deg;
+  }
+
+  .prose .art-section:nth-of-type(even):has(.art-row > :nth-child(2)) .art-stack {
+    order: -1;
+  }
+}
+
+/* The pictures as a manga page: each panel is its cut shape in ink, the art a pen line inside it */
+.prose .art-row:has(> :nth-child(2)) {
+  position: relative;
+  aspect-ratio: 1.08;
+}
+
+.prose .art-row:has(> :nth-child(3)) {
+  aspect-ratio: 0.96;
+}
+
+.prose .art-row:has(> :nth-child(2)) > * {
+  position: absolute;
+  top: 0;
+  height: var(--tall, 100%);
+  overflow: hidden;
+  background: #111;
+  clip-path: var(--cut);
+}
+
+.prose .art-row > :first-child:not(:only-child) {
+  --cut: polygon(0 0, 100% 0, 82% 100%, 0 100%);
+
+  left: 0;
+  width: 55.5%;
+}
+
+.prose .art-row > :nth-child(2) {
+  --cut: polygon(18% 0, 100% 0, 100% 100%, 0 100%);
+
+  right: 0;
+  width: 53%;
+}
+
+.prose .art-row:has(> :nth-child(3)) > :nth-child(-n + 2) {
+  --tall: 54%;
+}
+
+.prose .art-row > :nth-child(3) {
+  --tall: 48.5%;
+  --cut: polygon(0 9%, 100% 0, 100% 100%, 0 100%);
+  --at: 24%;
+
+  top: 51.5%;
+  left: 0;
+  width: 100%;
+}
+
+/* The top two run down to the third one's slanted edge */
+.prose .art-row:has(> :nth-child(3)) > :first-child {
+  --cut: polygon(0 0, 100% 0, 86% 95.5%, 0 100%);
+}
+
+.prose .art-row:has(> :nth-child(3)) > :nth-child(2) {
+  --cut: polygon(16% 0, 100% 0, 100% 91.5%, 0 95.5%);
+}
+
+.prose .art-row:has(> :nth-child(2)) > a img {
+  position: absolute;
+  inset: 3px;
+  width: calc(100% - 6px);
+  height: calc(100% - 6px);
+  object-fit: cover;
+  object-position: 50% var(--at, 50%);
+  clip-path: var(--cut);
+  transition: scale 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.prose .art-row:has(> :nth-child(2)) > a:is(:hover, :focus-visible) img {
+  scale: 1.04;
+}
+
+/* An outline would be cut off with the corners: the pen line lights up instead */
+.prose .art-row > a:focus-visible {
+  outline: none;
+  background: var(--text-color);
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .prose .art-row > :is(img, a) {
+  .prose .art-row > a img {
     transition: none;
   }
 }

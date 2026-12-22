@@ -1,0 +1,139 @@
+---
+// The landing banner: the name, big, and the spotlight (one Highlight at a time on a block of its
+// boldest colour; see spotlight-print.astro). Anything in the banner hovered or focused holds it still.
+import SpotlightPrint from "./spotlight-print.astro";
+import { contacts } from "src/site.config";
+
+const discordLink = contacts.find((c) => c.name === "Discord")?.link;
+---
+
+<section class="spot" id="hero" data-spotlight-hold>
+  <div class="spot-words">
+    <h1 class="spot-name">Kos<span class="text-accent">tur.</span></h1>
+    <p class="spot-tag">character art &amp; doodles that bite back</p>
+    <div class="spot-links">
+      <a href="#gallery-scene" class="spot-cta" id="spot-see">See the art</a>
+      <a href="/board" class="spot-link" data-astro-prefetch>The board</a>
+      {discordLink && <a href={discordLink} class="spot-link" target="_blank" rel="noopener noreferrer">Say hi</a>}
+    </div>
+  </div>
+
+  <SpotlightPrint class="spot-stage" />
+</section>
+
+<script>
+  import { smoothScrollTo } from "../scripts/smooth-scroll";
+
+  document.addEventListener("astro:page-load", () => {
+    document.getElementById("spot-see")?.addEventListener("click", (e) => {
+      const scene = document.getElementById("gallery-scene");
+      if (!scene) return;
+      e.preventDefault();
+      smoothScrollTo(scene);
+    });
+  });
+</script>
+
+<style>
+  .spot {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: center;
+    gap: clamp(2rem, 6vw, 6rem);
+    width: 100%;
+    max-width: 1500px;
+    min-height: 100svh;
+    margin: 0 auto;
+    padding: 7rem clamp(1.5rem, 6vw, 7rem) 5rem;
+  }
+
+  .spot-name {
+    margin: 0;
+    font-family: var(--font-accent);
+    font-size: clamp(4rem, 11vw, 10.5rem);
+    font-weight: 400;
+    line-height: 0.9;
+    letter-spacing: 0.01em;
+  }
+
+  .spot-tag {
+    max-width: 24rem;
+    margin: 1.4rem 0 2.4rem;
+    font-size: clamp(1.05rem, 1.6vw, 1.35rem);
+    line-height: 1.45;
+    opacity: 0.75;
+  }
+
+  .spot-links {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.9rem 1.8rem;
+  }
+
+  .spot-cta {
+    padding: 0.75rem 1.4rem 0.6rem;
+    border-radius: 6px;
+    background: var(--accent-color);
+    color: var(--primary-color);
+    box-shadow: 4px 4px 0 var(--edge-color);
+    font-family: var(--font-accent);
+    letter-spacing: 0.02em;
+    text-decoration: none;
+    transition:
+      transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1),
+      box-shadow 0.25s ease;
+  }
+
+  .spot-cta:hover,
+  .spot-cta:focus-visible {
+    transform: translate(-2px, -2px);
+    box-shadow: 6px 6px 0 var(--edge-color);
+  }
+
+  .spot-link {
+    padding-bottom: 2px;
+    border-bottom: 2px solid transparent;
+    color: var(--text-color);
+    font-family: var(--font-accent);
+    letter-spacing: 0.02em;
+    text-decoration: none;
+    transition: border-color 0.2s ease;
+  }
+
+  .spot-link:hover,
+  .spot-link:focus-visible {
+    border-color: var(--accent-color);
+  }
+
+  .spot :global(.spot-stage) {
+    justify-self: center;
+    width: min(100%, 70vh, 620px);
+  }
+
+  .spot-cta:focus-visible,
+  .spot-link:focus-visible {
+    outline: 3px solid var(--accent-color);
+    outline-offset: 4px;
+  }
+
+  /* Narrow screens: the name on top, the piece under it */
+  @media (max-width: 860px) {
+    .spot {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 3rem;
+      padding-top: 6.5rem;
+    }
+
+    .spot :global(.spot-stage) {
+      width: min(88%, 460px);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .spot-cta,
+    .spot-link {
+      transition: none;
+    }
+  }
+</style>

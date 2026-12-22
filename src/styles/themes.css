@@ -8,6 +8,16 @@
   --edge-color: #0c0b0e;
 
   --font-accent: "Luckiest Guy", system-ui;
+  --ui-font: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+
+  --muted: #a9a4ae;
+  /* The one material every control is made of: a dark, frosted capsule */
+  --capsule: rgb(18 16 22 / 0.78);
+  --menubar: 34px; /* its height */
+
+  /* The hue for a dark shade of a colour, inside oklch(from <colour> ... var(--shade-hue)): its own,
+     but oranges and yellows go to a deep red, as they'd turn brown */
+  --shade-hue: calc(h + (20 - h) * clamp(0, min((h - 38) / 10, (118 - h) / 10), 1));
 }
 
 /* Themes */

@@ -51,8 +51,8 @@ const lines = quotes.map((q) => q.join(" "));
 <style>
   .mascot {
     position: fixed;
-    /* Pops up from the bottom edge, just left of the back-to-top button */
-    right: 6.5rem;
+    /* Pops up from the bottom edge */
+    right: 2.5rem;
     bottom: 0;
     z-index: 30;
     width: 160px;
@@ -150,10 +150,10 @@ const lines = quotes.map((q) => q.join(" "));
     display: none;
   }
 
-  @media (max-width: 560px) {
+  /* No room for it beside the tab bar */
+  @media (max-width: 640px) {
     .mascot {
-      width: 104px;
-      right: 4.6rem;
+      display: none;
     }
   }
 

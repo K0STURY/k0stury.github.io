@@ -2,6 +2,7 @@
 // Meet Chibi Quil, the desk mascot: a bio, and a button for each animation. Every folder of
 // frames in src/assets/mascot gets a button by itself; LABELS below just gives it a nicer name.
 import BaseLayout from "@layouts/base-layout.astro";
+import PageStage from "@components/page-stage.astro";
 import { getMascotAnimations, getMascotFrames } from "src/helpers/mascot";
 
 const LABELS: Record<string, string> = {
@@ -36,12 +37,27 @@ const facts = [
   tagline="shh, it's sleeping."
 >
   <article class="meet">
-    <a href="/" class="meet-back" data-astro-prefetch>The gallery</a>
-
-    <h1 class="meet-title">Meet Chibi Quil</h1>
+    <PageStage art={118}>
+      <h1>Meet Chibi Quil</h1>
+    </PageStage>
 
     <div class="meet-desk">
       <div class="meet-left">
+        <div class="meet-buttons capsule" role="group" aria-label="Play an animation">
+          {
+            animations.map(({ name }) => (
+              <button
+                class="meet-btn"
+                type="button"
+                data-play={name}
+                aria-pressed={name === RESTING ? "true" : "false"}
+              >
+                {LABELS[name] ?? name.replaceAll("_", " ")}
+              </button>
+            ))
+          }
+        </div>
+
         <div class="meet-card" id="meet-card">
           {
             animations.flatMap(({ name, frames }) =>
@@ -58,24 +74,9 @@ const facts = [
             )
           }
         </div>
-
-        <div class="meet-buttons" role="group" aria-label="Play an animation">
-          {
-            animations.map(({ name }) => (
-              <button
-                class="meet-btn"
-                type="button"
-                data-play={name}
-                aria-pressed={name === RESTING ? "true" : "false"}
-              >
-                {LABELS[name] ?? name.replaceAll("_", " ")}
-              </button>
-            ))
-          }
-        </div>
       </div>
 
-      <dl class="meet-note">
+      <dl class="meet-note glass-panel">
         {
           facts.map(([label, value]) => (
             <div class="meet-fact">
@@ -138,65 +139,28 @@ const facts = [
     width: 100%;
     max-width: 960px;
     margin: 0 auto;
-    padding: 7.5rem 1.5rem 3rem;
-  }
-
-  .meet-back {
-    display: inline-block;
-    padding: 0.35rem 0.85rem 0.2rem;
-    border-radius: 4px;
-    background: var(--text-color);
-    color: var(--primary-color);
-    box-shadow: 3px 3px 0 var(--edge-color);
-    font-family: var(--font-accent);
-    letter-spacing: 0.02em;
-    text-decoration: none;
-    transform: rotate(-2deg);
-    transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
-  }
-
-  .meet-back::before {
-    content: "‹ ";
-  }
-
-  .meet-back:hover,
-  .meet-back:focus-visible {
-    transform: rotate(0deg) scale(1.06);
-  }
-
-  .meet-title {
-    width: fit-content;
-    margin: 2.5rem 0 3rem;
-    padding: 0.9rem 1.4rem 0.8rem;
-    border-radius: 6px;
-    background: var(--accent-color);
-    color: var(--primary-color);
-    box-shadow: 5px 5px 0 var(--edge-color);
-    font-family: var(--font-accent);
-    font-size: clamp(2.1rem, 6vw, 3.25rem);
-    font-weight: 400;
-    line-height: 1;
-    transform: rotate(-1.5deg);
+    --above: 5.75rem;
+    padding: var(--above) 1.5rem 3rem;
   }
 
   .meet-desk {
     display: grid;
-    grid-template-columns: minmax(0, 380px) minmax(0, 1fr);
-    gap: 3rem;
+    grid-template-columns: minmax(0, 390px) minmax(0, 1fr);
+    gap: 4rem;
     align-items: start;
+    margin-top: -1.25rem; /* so it all fits above the tab bar */
   }
 
-  /* Same teal and border as the about section's avatar */
+  /* A print like the gallery's: ruled in ink, on a block of colour */
   .meet-card {
     display: grid;
     width: 100%;
     aspect-ratio: 1;
     overflow: hidden;
-    border: 8px solid var(--text-color);
-    border-radius: 2rem;
+    outline: 2px solid #111;
+    outline-offset: -2px;
     background: #31c5d1;
-    box-shadow: 8px 8px 0 var(--edge-color);
-    transform: rotate(-3deg);
+    box-shadow: 14px 14px 0 #851242; /* its hoodie */
   }
 
   .meet-card img {
@@ -206,104 +170,99 @@ const facts = [
     object-fit: cover;
   }
 
+  /* A segmented control, as in the gallery's toolbar */
   .meet-buttons {
     display: flex;
-    flex-wrap: wrap;
-    gap: 0.7rem;
-    margin-top: 1.8rem;
+    gap: 2px;
+    width: fit-content;
+    max-width: 100%;
+    margin: 0 auto 1.4rem;
+    padding: 5px;
+    overflow-x: auto;
+    scrollbar-width: none;
   }
 
   .meet-btn {
-    padding: 0.4rem 0.85rem 0.25rem;
+    flex-shrink: 0;
+    padding: 7px 13px;
     border: none;
-    border-radius: 4px;
-    background: var(--text-color);
-    color: var(--primary-color);
-    box-shadow: 3px 3px 0 var(--edge-color);
-    font-family: var(--font-accent);
-    letter-spacing: 0.02em;
+    border-radius: 999px;
+    background: none;
+    color: var(--muted);
+    font: inherit;
+    font-size: 0.92rem;
+    font-weight: 600;
+    white-space: nowrap;
     cursor: pointer;
-    transform: rotate(-1.5deg);
     transition:
-      transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1),
-      background-color 0.2s ease;
+      background-color 0.2s ease,
+      color 0.2s ease;
   }
 
-  .meet-btn:nth-child(even) {
-    transform: rotate(1.5deg);
-  }
-
-  .meet-btn:hover,
-  .meet-btn:focus-visible {
-    transform: rotate(0deg) scale(1.08);
+  .meet-btn:hover {
+    color: var(--text-color);
   }
 
   .meet-btn[aria-pressed="true"] {
-    background: var(--accent-color);
-  }
-
-  .meet-back:focus-visible,
-  .meet-btn:focus-visible {
-    outline: 3px solid var(--accent-color);
-    outline-offset: 3px;
-  }
-
-  .meet-note {
-    position: relative;
-    padding: 1.8rem 1.6rem 1.4rem;
-    border-radius: 6px;
     background: var(--text-color);
     color: var(--primary-color);
-    box-shadow: 6px 6px 0 var(--edge-color);
-    transform: rotate(1deg);
   }
 
-  .meet-note::before {
-    content: "";
-    position: absolute;
-    top: -11px;
-    left: 50%;
-    width: 72px;
-    height: 20px;
-    border-radius: 2px;
-    background: color-mix(in srgb, var(--accent-color) 75%, transparent);
-    transform: translateX(-50%) rotate(-3deg);
+  .meet-btn:focus-visible {
+    outline: 3px solid var(--accent-color);
+    outline-offset: -3px;
+  }
+
+  /* Rows on a panel, as in the settings */
+  .meet-note {
+    padding: 6px 20px;
+  }
+
+  .meet-fact {
+    display: grid;
+    grid-template-columns: 8.5rem minmax(0, 1fr);
+    gap: 1rem;
+    padding: 14px 0;
   }
 
   .meet-fact + .meet-fact {
-    margin-top: 0.9rem;
+    border-top: 1px solid rgb(244 240 232 / 0.08);
   }
 
   .meet-fact dt {
-    font-family: var(--font-accent);
-    font-size: 0.85rem;
-    letter-spacing: 0.04em;
-    opacity: 0.6;
+    font-weight: 600;
   }
 
   .meet-fact dd {
-    font-size: 1.1rem;
-    font-weight: 700;
-    line-height: 1.35;
+    margin: 0;
+    color: var(--muted);
+    line-height: 1.45;
   }
 
   @media (max-width: 760px) {
+    .meet-fact {
+      grid-template-columns: 7rem minmax(0, 1fr);
+    }
+
     .meet {
-      padding: 6rem 1.25rem 2rem;
+      --above: 4.5rem;
+      padding: var(--above) 1.25rem 2rem;
     }
 
     .meet-desk {
       grid-template-columns: minmax(0, 1fr);
+      gap: 2.5rem;
+      margin-top: 0;
     }
 
     .meet-left {
+      width: 100%;
       max-width: 380px;
       margin: 0 auto;
     }
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .meet-back,
     .meet-btn {
       transition: none;
     }

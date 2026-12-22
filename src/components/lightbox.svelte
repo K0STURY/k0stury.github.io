@@ -25,6 +25,7 @@
     // shown by itself, only played by Draw out)
     wips?: Array<{ src: string; fullSrc: string }>;
     vector?: string;
+    accent?: string; // its boldest colour: the block and the scene behind the print. Left out, its palette's first
   }> = [];
 
   // Track which full-res images have loaded (by original image index)
@@ -79,12 +80,8 @@
   $: currentImage = filteredImages[activeIndex] || null;
   $: currentOrig = filteredMap[activeIndex] ?? -1;
   $: isSharp = loadedFullRes.has(currentOrig);
-  $: hasDetails = !!(
-    currentImage?.description ||
-    currentImage?.date ||
-    currentImage?.tags?.length ||
-    partner
-  );
+  // What unfolds under the title on a phone (the date sits right under it)
+  $: hasDetails = !!(currentImage?.description || currentImage?.tags?.length || partner);
 
   // Details is for WIP shots (and the vector, when there are some). A vector on its own plays
   // Draw out right on the main print instead.
@@ -135,27 +132,38 @@
     drawPlaying = true;
     await tick();
     if (!drawEl) return stopDrawOut();
-    drawEl.innerHTML = bareSvg(text);
+    drawEl.innerHTML = `<div class="draw-page">${bareSvg(text)}</div><div class="draw-band"><i></i></div>`;
     const svg = drawEl.querySelector("svg");
     if (!svg) return stopDrawOut();
     svg.removeAttribute("width");
     svg.removeAttribute("height");
-    drawing = drawOut(svg);
-    // Once it's built, it fades into the finished piece underneath (a fade, so a hero exported
-    // a little differently from its vector doesn't jump)
+    drawing = [...cutAcross(drawEl, true), ...drawOut(svg, undefined, { style: "manga", glint: false })];
+    // Once it's built, the band cuts back across to the finished piece underneath (which can be
+    // exported a little differently from its vector, so it never just swaps)
     Promise.all(drawing.map((a) => a.finished)).then(
       () => {
         if (run !== drawRun || !drawEl) return;
-        const fade = drawEl.animate([{ opacity: 1 }, { opacity: 0 }], {
-          duration: prefersReducedMotion() ? 0 : 400,
-          easing: "ease-in-out",
-          fill: "forwards",
-        });
-        drawing = [fade];
-        fade.finished.then(stopDrawOut, () => {});
+        drawing = cutAcross(drawEl, false, 350);
+        Promise.all(drawing.map((a) => a.finished)).then(stopDrawOut, () => {});
       },
       () => {}, // cancelled: already stopped
     );
+  }
+
+  // A slanted band in the piece's colour crossing the print, with the drawing page coming in
+  // behind it (or leaving ahead of it). The numbers are where its edges are, in % across.
+  function cutAcross(el: HTMLElement, arriving: boolean, delay = 0) {
+    if (prefersReducedMotion()) return [];
+    const strip = (l: number, r: number) => `polygon(${l + 24}% 0, ${r + 24}% 0, ${r}% 100%, ${l}% 100%)`;
+    const sweep = (selector: string, from: string, to: string) =>
+      el.querySelector(selector)!.animate([{ clipPath: from }, { clipPath: to }], { duration: 560, delay, easing: "cubic-bezier(0.6, 0, 0.25, 1)", fill: "both" });
+    return [
+      arriving
+        ? sweep(".draw-page", strip(-84, -34), strip(-84, 110))
+        : sweep(".draw-page", strip(-34, 200), strip(110, 200)),
+      sweep(".draw-band", strip(-44, -24), strip(100, 120)),
+      sweep(".draw-band i", strip(-43.2, -24.8), strip(100.8, 119.2)),
+    ];
   }
 
   function stopDrawOut() {
@@ -368,11 +376,11 @@
     zoom = 0;
   }
 
-  // Let go of the knob: it wobbles back to size
+  // Let go of the knob: it settles back to size
   function wobbleKnob() {
     if (!knobEl || prefersReducedMotion()) return;
-    knobEl.animate([{ scale: "1.18" }, { scale: "0.9" }, { scale: "1.06" }, { scale: "1" }], {
-      duration: 420,
+    knobEl.animate([{ scale: "1.08" }, { scale: "0.97" }, { scale: "1" }], {
+      duration: 320,
       easing: "ease-out",
     });
   }
@@ -428,9 +436,9 @@
 
   function tileFor(origIdx: number) {
     if (source && source.orig === origIdx && source.el.isConnected) return source.el;
-    return document.querySelector<HTMLElement>(
-      `[data-lightbox-index="${origIdx}"]:not(.hidden)`,
-    );
+    // A piece can have two (its tile, and a band across the page): the one that's showing
+    const tiles = [...document.querySelectorAll<HTMLElement>(`[data-lightbox-index="${origIdx}"]:not(.hidden)`)];
+    return tiles.find((tile) => tile.checkVisibility()) ?? tiles[0] ?? null;
   }
 
   function setAwayTile(tile: HTMLElement | null) {
@@ -447,7 +455,7 @@
     const frameEl = tile?.querySelector<HTMLElement>(".sticker-frame") ?? tile;
     if (!frameEl) return null;
     const r = frameEl.getBoundingClientRect();
-    if (r.bottom < 0 || r.top > window.innerHeight) return null; // scrolled out of view
+    if (!r.width || r.bottom < 0 || r.top > window.innerHeight) return null; // filtered out, or scrolled out of view
 
     const m = new DOMMatrix(getComputedStyle(frameEl).transform);
     return {
@@ -755,7 +763,8 @@
     const box = moverEl.querySelector(".print-art")!.getBoundingClientRect();
     growCornerHeart(stage, box, duration);
     burstBehindArt(stage, box);
-    likeButtonEl?.animate(
+    // The heart on the button jumps (the button itself is a full-width row)
+    likeButtonEl?.querySelector("svg")?.animate(
       [
         { transform: "rotate(2deg) scale(1)" },
         { transform: `rotate(-10deg) scale(${1.25 + stage * 0.15})`, offset: 0.35 },
@@ -855,7 +864,6 @@
     if (locked) window.lenis?.stop();
     else window.lenis?.start();
     document.querySelector("nav")?.classList.toggle("lightbox-hidden", locked);
-    document.getElementById("floating-top")?.classList.toggle("lightbox-hidden", locked);
   }
 
   async function open(index: number, filter?: string, sourceEl?: HTMLElement, order?: number[]) {
@@ -1092,7 +1100,6 @@
 
   function onPointerDown(e: PointerEvent) {
     if (e.button !== 0 || closing || comparing) return;
-    if ((e.target as HTMLElement).closest(".hang-tag, .palette, .print-actions")) return; // these are controls, not handles
     drag = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, active: false };
   }
 
@@ -1242,8 +1249,22 @@
     data-lenis-prevent
     aria-label={currentImage?.title ? `Artwork: ${currentImage.title}` : "Artwork viewer"}
     tabindex="-1"
+    style="--block:{currentImage?.accent ?? palette[0] ?? 'var(--accent-color)'};"
   >
-    <div class="lb-dim" aria-hidden="true"></div>
+    <!-- The page behind gives way to a scene painted from the piece, as at the top of the home page -->
+    <div class="lb-scene" aria-hidden="true">
+      <div class="scene-rim"></div>
+      <div class="scene-paint">
+        <div class="scene-plane"></div>
+        <div class="scene-ghost">
+          {#key currentOrig}
+            <img src={currentImage?.src} alt="" in:fade={{ duration: prefersReducedMotion() ? 0 : 450 }} />
+          {/key}
+        </div>
+        <div class="scene-sliver"></div>
+        <div class="scene-dots"></div>
+      </div>
+    </div>
 
     <div class="lb-actions">
       <button class="lb-label lb-share" class:is-on={copied} on:click={sharePiece}>
@@ -1291,6 +1312,7 @@
       {/if}<span class="lb-counter-total">/ {filteredImages.length}</span>
     </p>
 
+    <div class="lb-body">
     <div class="lb-stage" bind:this={stageEl} use:watchStage inert={details || undefined}>
       <!-- Each arrow's button is its whole half of the stage, under the print, so that a click
            anywhere beside the art still moves on instead of missing -->
@@ -1315,6 +1337,7 @@
         on:pointerup={onPointerUp}
         on:pointercancel={onPointerUp}
       >
+        <span class="print-block" aria-hidden="true"></span>
         <div class="print" style="--tilt:{tilt}deg; --frame:{frame}px;">
           <div class="print-art" style="width:{art.w}px; height:{art.h}px;">
             {#if comparing && partner}
@@ -1376,7 +1399,7 @@
                   aria-label="How much of the original to show"
                 />
                 <span class="compare-knob" style="left:{dividerX}px;" bind:this={knobEl} aria-hidden="true">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">
                     <polyline points="9 6 3 12 9 18"></polyline>
                     <polyline points="15 6 21 12 15 18"></polyline>
                   </svg>
@@ -1401,126 +1424,6 @@
             <div class="dt-draw dt-draw--main" bind:this={drawEl} aria-hidden="true"></div>
           {/if}
 
-          {#if partner || canLike || hasExtras || drawHere}
-            <div class="print-actions">
-              {#if drawHere && !comparing}
-                <button class="lb-label" class:is-on={drawPlaying} on:click={playDrawOut}>
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M12 20h9"></path>
-                    <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"></path>
-                  </svg>
-                  <span class="lb-label-text">Draw out</span>
-                </button>
-              {/if}
-
-              {#if hasExtras}
-                <button class="lb-label lb-more" bind:this={detailsButtonEl} on:click={openDetails}>
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <polygon points="12 3 21 8 12 13 3 8 12 3"></polygon>
-                    <polyline points="3 13 12 18 21 13"></polyline>
-                  </svg>
-                  <span class="lb-label-text">Details</span>
-                </button>
-              {/if}
-
-              {#if partner}
-                <button
-                  class="lb-label lb-compare"
-                  class:is-on={comparing && !leaving}
-                  aria-pressed={comparing && !leaving}
-                  on:click={toggleCompare}
-                >
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <line x1="12" y1="3" x2="12" y2="21"></line>
-                    <polyline points="7 8 3 12 7 16"></polyline>
-                    <polyline points="17 8 21 12 17 16"></polyline>
-                  </svg>
-                  <span class="lb-label-text">Then &amp; now</span>
-                </button>
-              {/if}
-
-              {#if canLike}
-                <button
-                  class="lb-label lb-like"
-                  bind:this={likeButtonEl}
-                  class:is-on={isLiked}
-                  class:is-loved={isLoved}
-                  aria-pressed={isLiked}
-                  aria-label={`Like this piece, ${likeCount} ${likeCount === 1 ? "like" : "likes"}`}
-                  on:click={toggleLike}
-                >
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill={isLiked ? "currentColor" : "none"} stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d={HEART_PATH}></path>
-                  </svg>
-                  <span>{likeCount}</span>
-                </button>
-              {/if}
-            </div>
-          {/if}
-
-          {#if palette.length && !comparing}
-            <div class="palette" role="group" aria-label="Colours in this piece">
-              {#each palette as color, i (color)}
-                <button
-                  class="chip"
-                  style="--chip:{color}; --chip-tilt:{i % 2 ? 5 : -5}deg;"
-                  aria-label={`Copy colour ${color}`}
-                  on:click={() => copyColor(color)}
-                >
-                  <span class="chip-hex" class:is-on={copiedColor === color} aria-live="polite">
-                    {copiedColor === color ? "copied!" : color}
-                  </span>
-                </button>
-              {/each}
-            </div>
-          {/if}
-
-          <div class="hang-tag" class:is-open={tagOpen}>
-            {#if hasDetails}
-              <button
-                class="tag-head"
-                on:click={() => (tagOpen = !tagOpen)}
-                aria-expanded={tagOpen}
-                aria-controls="lb-tag-more"
-              >
-                <span class="tag-hole" aria-hidden="true"></span>
-                <span class="tag-title">{currentImage?.title || "Untitled"}</span>
-                <svg class="tag-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <polyline points="6 15 12 9 18 15"></polyline>
-                </svg>
-              </button>
-
-              <div class="tag-more" id="lb-tag-more">
-                <div class="tag-more-inner">
-                  {#if currentImage?.description}
-                    <p class="tag-description">{currentImage.description}</p>
-                  {/if}
-                  {#if currentImage?.date}
-                    <p class="tag-date">{currentImage.date}</p>
-                  {/if}
-                  {#if partner}
-                    <p class="tag-redraw">
-                      {currentIsRedraw
-                        ? `A redraw of ${partner.title || "an older piece"}`
-                        : `Redrawn later as ${partner.title || "a newer piece"}`}
-                    </p>
-                  {/if}
-                  {#if currentImage?.tags?.length}
-                    <ul class="tag-cats">
-                      {#each currentImage.tags as tag}
-                        <li>{tag}</li>
-                      {/each}
-                    </ul>
-                  {/if}
-                </div>
-              </div>
-            {:else}
-              <p class="tag-head">
-                <span class="tag-hole" aria-hidden="true"></span>
-                <span class="tag-title">{currentImage?.title || "Untitled"}</span>
-              </p>
-            {/if}
-          </div>
         </div>
       </div>
 
@@ -1535,8 +1438,148 @@
       {/if}
     </div>
 
+    <!-- The piece's card: what it is, what you can do with it, its colours. Beside the art on a
+         wide screen; under it on a phone, where the description folds away. -->
+    <aside
+      class="lb-info"
+      class:is-open={tagOpen}
+      inert={details || undefined}
+      aria-label="About this piece"
+    >
+      {#key currentOrig}
+        <div class="info-text" in:fade={{ duration: prefersReducedMotion() ? 0 : 180 }}>
+          <div class="info-head">
+            <span class="info-dot" aria-hidden="true"></span>
+            <div class="info-name">
+              <h2 class="info-title">{currentImage?.title || "Untitled"}</h2>
+              {#if currentImage?.date}
+                <p class="info-date">{currentImage.date}</p>
+              {/if}
+            </div>
+            {#if hasDetails}
+              <button
+                class="info-toggle"
+                on:click={() => (tagOpen = !tagOpen)}
+                aria-expanded={tagOpen}
+                aria-controls="lb-info-more"
+                aria-label={tagOpen ? "Less about this piece" : "More about this piece"}
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polyline points="6 9 12 15 18 9"></polyline>
+                </svg>
+              </button>
+            {/if}
+          </div>
+
+          {#if hasDetails}
+            <div class="info-more" id="lb-info-more">
+              <div class="info-more-inner">
+                {#if partner}
+                  <p class="info-redraw">
+                    {currentIsRedraw
+                      ? `A redraw of ${partner.title || "an older piece"}`
+                      : `Redrawn later as ${partner.title || "a newer piece"}`}
+                  </p>
+                {/if}
+                {#if currentImage?.description}
+                  <p class="info-description">{currentImage.description}</p>
+                {/if}
+                {#if currentImage?.tags?.length}
+                  <ul class="info-tags" aria-label="Categories">
+                    {#each currentImage.tags as tag}
+                      <li>{tag}</li>
+                    {/each}
+                  </ul>
+                {/if}
+              </div>
+            </div>
+          {/if}
+        </div>
+      {/key}
+
+      {#if partner || canLike || hasExtras || drawHere}
+        <div class="info-actions">
+          {#if canLike}
+            <button
+              class="info-btn lb-like"
+              bind:this={likeButtonEl}
+              class:is-on={isLiked}
+              class:is-loved={isLoved}
+              aria-pressed={isLiked}
+              aria-label={`Like this piece, ${likeCount} ${likeCount === 1 ? "like" : "likes"}`}
+              on:click={toggleLike}
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" fill={isLiked ? "currentColor" : "none"} stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d={HEART_PATH}></path>
+              </svg>
+              <span class="info-btn-text">{isLiked ? "Liked" : "Like"}</span>
+              <span class="info-btn-end">{likeCount}</span>
+            </button>
+          {/if}
+
+          {#if partner}
+            <button
+              class="info-btn lb-compare"
+              class:is-on={comparing && !leaving}
+              aria-pressed={comparing && !leaving}
+              on:click={toggleCompare}
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <line x1="12" y1="3" x2="12" y2="21"></line>
+                <polyline points="7 8 3 12 7 16"></polyline>
+                <polyline points="17 8 21 12 17 16"></polyline>
+              </svg>
+              <span class="info-btn-text">Then &amp; now</span>
+            </button>
+          {/if}
+
+          {#if drawHere && !comparing}
+            <button class="info-btn" class:is-on={drawPlaying} aria-pressed={drawPlaying} on:click={playDrawOut}>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 20h9"></path>
+                <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"></path>
+              </svg>
+              <span class="info-btn-text">Draw out</span>
+            </button>
+          {/if}
+
+          {#if hasExtras}
+            <button class="info-btn lb-more" bind:this={detailsButtonEl} on:click={openDetails}>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polygon points="12 3 21 8 12 13 3 8 12 3"></polygon>
+                <polyline points="3 13 12 18 21 13"></polyline>
+              </svg>
+              <span class="info-btn-text">Details</span>
+              <svg class="info-btn-end" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="9 5 16 12 9 19"></polyline>
+              </svg>
+            </button>
+          {/if}
+        </div>
+      {/if}
+
+      {#if palette.length && !comparing}
+        <div class="palette" role="group" aria-label="Colours in this piece">
+          {#each palette as color (color)}
+            <button
+              class="chip"
+              style="--chip:{color};"
+              aria-label={`Copy colour ${color}`}
+              on:click={() => copyColor(color)}
+            >
+              <span class="chip-hex" class:is-on={copiedColor === color} aria-live="polite">
+                {copiedColor === color ? "copied!" : color}
+              </span>
+            </button>
+          {/each}
+        </div>
+      {/if}
+    </aside>
+    </div>
+
     {#if filteredImages.length > 1}
-      <div class="lb-strip" bind:this={stripEl} on:wheel|preventDefault={onStripWheel} inert={details || undefined}>
+      <div class="lb-dock" inert={details || undefined}>
+      <div class="lb-strip" bind:this={stripEl} on:wheel|preventDefault={onStripWheel}>
         {#each filteredImages as image, i}
           <button
             class="thumb"
@@ -1551,6 +1594,7 @@
             <img loading="lazy" decoding="async" src={image.src} alt="" draggable="false" />
           </button>
         {/each}
+      </div>
       </div>
     {/if}
 
@@ -1573,6 +1617,7 @@
 
         <div class="dt-main">
           <figure class="dt-print">
+            <span class="print-block" aria-hidden="true"></span>
             {#key detailShown}
               <img
                 src={detailShot.fullSrc}
@@ -1631,6 +1676,12 @@
     --paper: var(--text-color);
     --ink: var(--primary-color);
     --chrome: 0; /* opacity of everything that isn't the print itself */
+    /* The app's frosted capsules, as on the home page */
+    --glass: rgb(18 16 22 / 0.78);
+    --glass-hover: rgb(44 40 50 / 0.86);
+    --glass-line: rgb(244 240 232 / 0.08);
+    --glass-shadow: 0 10px 30px rgb(0 0 0 / 0.4);
+    --ui-font: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
 
     position: fixed;
     inset: 0;
@@ -1638,6 +1689,23 @@
     display: flex;
     flex-direction: column;
     outline: none;
+    font-family: var(--ui-font);
+  }
+
+  /* Every control is a frosted capsule; picked or on, it turns cream */
+  .lb-close,
+  .lb-label,
+  .lb-counter,
+  .lb-arrow-face,
+  .compare-tab,
+  .chip-hex,
+  .dt-caption {
+    border: 1px solid var(--glass-line);
+    background: var(--glass);
+    color: var(--paper);
+    box-shadow: var(--glass-shadow);
+    backdrop-filter: blur(22px) saturate(1.8);
+    -webkit-backdrop-filter: blur(22px) saturate(1.8);
   }
 
   .lb.is-ready {
@@ -1648,15 +1716,72 @@
     --chrome: 0;
   }
 
-  /* The desk, dimmed: same surface and dot grid, with the gallery faintly showing through */
-  .lb-dim {
+  /* The scene: planes in dark shades of the piece's boldest colour, a faded copy of it behind the
+     card, screentone, and a slanted cut above the strip. The same recipe as painted-scene.astro. */
+  .lb-scene {
+    --deep: oklch(from var(--block) 0.28 min(c, 0.09) var(--shade-hue));
+    --mid: oklch(from var(--block) 0.34 min(c, 0.11) var(--shade-hue));
+
     position: absolute;
     inset: 0;
-    background-color: color-mix(in srgb, var(--primary-color) 93%, transparent);
-    background-image: radial-gradient(rgba(244, 240, 232, 0.05) 1px, transparent 1px);
-    background-size: 22px 22px;
+    overflow: hidden;
+    background: var(--primary-color);
     opacity: var(--chrome);
     transition: opacity 0.3s ease;
+  }
+
+  .lb-scene div {
+    position: absolute;
+    inset: 0;
+    transition: background-color 0.5s ease;
+  }
+
+  .scene-rim {
+    background: var(--block);
+    clip-path: polygon(0 0, 100% 0, 100% calc(100% - 44px - 4.4vw), 0 calc(100% - 30px));
+  }
+
+  .scene-paint {
+    background: var(--deep);
+    clip-path: polygon(0 0, 100% 0, 100% calc(100% - 62px - 4.4vw), 0 calc(100% - 38px));
+  }
+
+  .scene-plane {
+    background: var(--mid);
+    clip-path: polygon(0 0, 44% 0, 26% 100%, 0 100%);
+  }
+
+  .scene-sliver {
+    background: var(--block);
+    clip-path: polygon(81% 0, 82.4% 0, 70.4% 100%, 69% 100%);
+  }
+
+  .scene-ghost {
+    background: var(--mid);
+    clip-path: polygon(82.4% 0, 100% 0, 100% 100%, 70.4% 100%);
+  }
+
+  .scene-ghost img {
+    position: absolute;
+    top: 0;
+    left: 87%;
+    width: auto;
+    min-width: 36vw;
+    max-width: none;
+    height: 60%; /* down to about where the card starts, so faces stay clear of it */
+    aspect-ratio: 1;
+    object-fit: cover;
+    clip-path: polygon(0 0, 100% 0, 100% 90%, 0 100%);
+    transform: translateX(-50%);
+    filter: grayscale(1) contrast(1.15);
+    mix-blend-mode: luminosity;
+    opacity: 0.3;
+  }
+
+  .scene-dots {
+    background: rgb(0 0 0 / 0.26);
+    mask: url("/screentone.svg") left bottom / 560px auto no-repeat;
+    -webkit-mask: url("/screentone.svg") left bottom / 560px auto no-repeat;
   }
 
   /* Counter sits top left; the piece's actions and close sit top right */
@@ -1674,77 +1799,58 @@
     flex-shrink: 0;
     display: grid;
     place-items: center;
-    width: 46px;
-    height: 46px;
-    border: none;
+    width: 44px;
+    height: 44px;
     border-radius: 50%;
-    background: var(--paper);
-    color: var(--ink);
-    box-shadow: 4px 4px 0 var(--edge-color);
     cursor: pointer;
     opacity: var(--chrome);
-    transform: rotate(6deg);
     transition:
       opacity 0.25s ease,
-      transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1),
+      transform 0.2s ease,
       background-color 0.2s ease;
   }
 
-  .lb-close:hover {
-    background: var(--accent-color);
-    transform: rotate(90deg) scale(1.08);
+  .lb-close:hover,
+  .lb-label:hover,
+  .lb-arrow:hover .lb-arrow-face {
+    background: var(--glass-hover);
   }
 
-  /* Paper labels: Share next to the close button, Then & now and Like on the print's corner */
+  .lb-close:active,
+  .lb-label:active {
+    transform: scale(0.94);
+  }
+
+  /* Pills: Share next to the close button, Back in Details, Draw out on the Details print */
   .lb-label {
     display: flex;
     align-items: center;
     gap: 0.45rem;
-    padding: 0.4rem 0.85rem 0.3rem;
-    border: none;
-    border-radius: 4px;
-    background: var(--paper);
-    color: var(--ink);
-    box-shadow: 3px 3px 0 var(--edge-color);
-    font-family: var(--font-accent);
-    font-size: 1rem;
-    letter-spacing: 0.02em;
+    padding: 0.55rem 1rem;
+    border-radius: 999px;
+    font-family: var(--ui-font);
+    font-size: 0.9rem;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    line-height: 1;
+    white-space: nowrap;
     cursor: pointer;
     opacity: var(--chrome);
-    transform: rotate(-2deg);
     transition:
       opacity 0.25s ease,
-      transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1),
-      background-color 0.2s ease;
-  }
-
-  .lb-compare,
-  .lb-like {
-    transform: rotate(2deg);
-  }
-
-  .lb-more {
-    transform: rotate(-2deg);
+      transform 0.2s ease,
+      background-color 0.2s ease,
+      color 0.2s ease;
   }
 
   .lb-label svg {
     flex-shrink: 0;
-    margin-top: -0.1rem;
-  }
-
-  .lb-label:hover {
-    background: var(--accent-color);
-    transform: rotate(0deg) scale(1.05);
-  }
-
-  .lb-label.lb-like.is-loved {
-    background: #e5233f;
-    color: var(--paper);
   }
 
   .lb-label.is-on {
-    background: var(--accent-color);
-    animation: gelatine 0.375s ease-in-out;
+    border-color: transparent;
+    background: var(--paper);
+    color: var(--ink);
   }
 
   /* Then & now: the redraw over the original, cut away left of a slanted divider */
@@ -1771,22 +1877,22 @@
     pointer-events: none;
   }
 
+  /* The divider: a hairline of cream with a soft shadow, so it reads on light art and dark */
   .compare-line {
     position: absolute;
     top: 50%;
-    width: 4px;
+    width: 2px;
     background: var(--paper);
-    box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 25%, transparent);
+    box-shadow: 0 0 6px rgb(0 0 0 / 0.45);
     pointer-events: none;
-    transition: background-color 0.2s ease, width 0.2s ease;
+    transition: width 0.2s ease;
   }
 
   .compare.is-dragging .compare-line {
-    width: 6px;
-    background: var(--accent-color);
+    width: 3px;
   }
 
-  /* A grab point on the divider, where it crosses mid-height */
+  /* A grab point on the divider, where it crosses mid-height: a frosted capsule, cream while held */
   .compare-knob {
     position: absolute;
     top: 50%;
@@ -1794,53 +1900,51 @@
     pointer-events: none;
     display: grid;
     place-items: center;
-    width: 40px;
-    height: 40px;
-    border-radius: 50%;
-    background: var(--paper);
-    color: var(--ink);
-    box-shadow: 3px 3px 0 var(--edge-color);
+    width: 34px;
+    height: 54px;
+    border: 1px solid var(--glass-line);
+    border-radius: 999px;
+    background: var(--glass);
+    color: var(--paper);
+    box-shadow: var(--glass-shadow);
+    backdrop-filter: blur(22px) saturate(1.8);
+    -webkit-backdrop-filter: blur(22px) saturate(1.8);
     transform: translate(-50%, -50%);
-    /* Pops in with a spin as the divider arrives */
-    animation: knob-in 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) 0.18s backwards;
+    animation: knob-in 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.2) 0.18s backwards;
     transition:
-      scale 0.2s cubic-bezier(0.34, 1.56, 0.64, 1),
-      rotate 0.25s ease,
-      opacity 0.25s ease,
-      background-color 0.2s ease;
+      scale 0.2s ease,
+      opacity 0.2s ease,
+      background-color 0.2s ease,
+      color 0.2s ease;
   }
 
-  /* The arrows nudge apart a couple of times: you can drag this */
+  /* The arrows part a couple of times: you can drag this */
   .compare-knob svg {
-    animation: knob-nudge 0.8s ease-in-out 0.75s 2;
+    animation: knob-nudge 0.9s ease-in-out 0.6s 2;
   }
 
   .compare.is-dragging .compare-knob {
-    scale: 1.18;
-    background: var(--accent-color);
+    scale: 1.08;
+    border-color: transparent;
+    background: var(--paper);
+    color: var(--ink);
   }
 
   .compare.is-leaving .compare-knob {
-    scale: 0;
-    rotate: 90deg;
+    scale: 0.6;
     opacity: 0;
   }
 
   @keyframes knob-in {
     from {
-      scale: 0;
-      rotate: -120deg;
-    }
-    to {
-      scale: 1;
-      rotate: 0deg;
+      scale: 0.6;
+      opacity: 0;
     }
   }
 
   @keyframes knob-nudge {
     0%, 100% { scale: 1 1; }
-    35% { scale: 1.3 0.9; }
-    60% { scale: 0.95 1.05; }
+    45% { scale: 1.25 1; }
   }
 
   /* The real control is this range input, kept invisible: it gives keyboards and screen readers the divider */
@@ -1855,21 +1959,18 @@
   }
 
   .compare-range:focus-visible + .compare-knob {
-    outline: 3px solid var(--accent-color);
+    outline: 2px solid var(--accent-color);
     outline-offset: 3px;
   }
 
   .compare-tab {
     position: absolute;
-    bottom: 1.6rem; /* above the buttons and the tag on the print's bottom corners */
-    padding: 0.2rem 0.6rem 0.1rem;
-    border-radius: 3px;
-    background: var(--paper);
-    color: var(--ink);
-    font-family: var(--font-accent);
-    font-size: 0.85rem;
-    letter-spacing: 0.03em;
-    box-shadow: 2px 2px 0 var(--edge-color);
+    bottom: 0.6rem;
+    padding: 0.4rem 0.8rem;
+    border-radius: 14px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    line-height: 1.15;
     pointer-events: none;
     /* Stuck on like stickers, one after the other */
     animation: tab-in 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
@@ -1881,10 +1982,10 @@
   /* The date each half was made, tucked under its label */
   .compare-date {
     display: block;
-    margin-top: 0.05rem;
-    font-size: 0.66rem;
-    letter-spacing: 0.05em;
-    opacity: 0.7;
+    margin-top: 0.1rem;
+    font-size: 0.7rem;
+    font-weight: 500;
+    opacity: 0.65;
     font-variant-numeric: tabular-nums;
   }
 
@@ -1894,13 +1995,11 @@
 
   .compare-tab--then {
     left: 0.6rem;
-    rotate: -3deg;
     animation-delay: 0.3s;
   }
 
   .compare-tab--now {
     right: 0.6rem;
-    rotate: 3deg;
     animation-delay: 0.4s;
   }
 
@@ -1927,30 +2026,28 @@
     top: 1.25rem;
     left: 1.5rem;
     z-index: 3;
-    padding: 0.3rem 0.8rem 0.2rem;
-    border-radius: 4px;
-    background: var(--paper);
-    color: var(--ink);
-    box-shadow: 3px 3px 0 var(--edge-color);
-    font-family: var(--font-accent);
-    font-size: 1.05rem;
+    padding: 0.6rem 1rem;
+    border-radius: 999px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    line-height: 1;
     font-variant-numeric: tabular-nums;
     opacity: var(--chrome);
-    transform: rotate(-3deg);
     transition:
       opacity 0.25s ease,
-      transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+      background-color 0.2s ease,
+      color 0.2s ease;
   }
 
   .lb-counter:hover {
-    transform: rotate(0deg) scale(1.05);
+    background: var(--glass-hover);
   }
 
-  /* Being typed in: the whole sticker lights up, rather than a box inside it */
+  /* Being typed in: the whole capsule turns cream, rather than a box inside it */
   .lb-counter.is-jumping {
-    background: var(--accent-color);
-    transform: rotate(0deg) scale(1.1);
-    animation: gelatine 0.375s ease-in-out;
+    border-color: transparent;
+    background: var(--paper);
+    color: var(--ink);
   }
 
   /* The whole sticker is the target, not just the digits */
@@ -1990,15 +2087,22 @@
     pointer-events: none; /* its opacity lifts it above the button's target */
   }
 
-  /* Stage: its padding is the breathing room around the print (arrows, tape, tag overhang) */
+  .lb-body {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+  }
+
+  /* Stage: its padding is the breathing room around the print (arrows, the colour block) */
   .lb-stage {
     position: relative;
     flex: 1;
+    min-width: 0;
     min-height: 0;
     display: flex;
     align-items: center;
     justify-content: center;
-    padding: 2.4rem 7rem 2.6rem;
+    padding: 5rem 6rem 2.4rem;
   }
 
   .lb-mover {
@@ -2014,6 +2118,16 @@
     cursor: grabbing;
   }
 
+  /* The block of the piece's boldest colour, set off behind it like the home page's tiles */
+  .print-block {
+    position: absolute;
+    inset: 0;
+    border-radius: 12px;
+    background: var(--block);
+    transform: translate(4%, 4%);
+    transition: background-color 0.3s ease;
+  }
+
   .lb-mover:not(.is-shown) {
     visibility: hidden;
   }
@@ -2023,34 +2137,21 @@
     pointer-events: none;
   }
 
-  /* The print: a paper-framed piece, taped up a little crooked */
+  /* The print: a paper-framed piece, a little crooked, as on the home page's tiles */
   .print {
     position: relative;
     border: var(--frame) solid var(--paper);
-    border-radius: 6px;
+    border-radius: 8px;
     background: var(--paper);
-    box-shadow: 10px 10px 0 var(--edge-color);
+    box-shadow: 8px 8px 0 var(--edge-color);
     transform: rotate(var(--tilt));
   }
 
-  .print::before {
-    content: "";
-    position: absolute;
-    top: calc(-13px - var(--frame));
-    left: 50%;
-    z-index: 2;
-    width: 96px;
-    height: 26px;
-    border-radius: 2px;
-    background: color-mix(in srgb, var(--accent-color) 75%, transparent);
-    opacity: var(--chrome);
-    transform: translateX(-50%) rotate(-3deg);
-    transition: opacity 0.25s ease;
-  }
-
+  /* Ruled in ink, like the prints and panels on the home page */
   .print-art {
     overflow: hidden;
-    border-radius: 2px;
+    outline: 2px solid #111;
+    outline-offset: -2px;
     background: color-mix(in srgb, var(--ink) 10%, var(--paper));
   }
 
@@ -2070,97 +2171,234 @@
     transform: scale(var(--thumb-zoom, 1.03));
   }
 
-  /* Tag hanging off the bottom corner: title always, the rest unfolds upward.
-     Folded, it sits on the paper border and below it, so it stays off the art. */
-  .hang-tag {
-    position: absolute;
-    right: -2.4rem;
-    bottom: calc(-1.5rem - var(--frame));
-    z-index: 3;
-    min-width: 8rem;
-    max-width: min(17rem, 72vw);
-    border-radius: 16px 5px 5px 16px;
-    background: var(--accent-color);
-    color: var(--ink);
-    box-shadow: 4px 4px 0 var(--edge-color);
-    cursor: default;
-    opacity: var(--chrome);
-    transform: rotate(3deg);
-    transition:
-      opacity 0.25s ease,
-      transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
-  }
-
-  .hang-tag.is-open {
-    transform: rotate(0deg);
-  }
-
-  /* Then & now and Like, stuck over the print's bottom-left corner across from the tag */
-  .print-actions {
-    position: absolute;
-    left: 0.7rem;
-    bottom: calc(-1.3rem - var(--frame));
-    z-index: 3;
-    display: flex;
-    align-items: center;
-    gap: 0.6rem;
-    cursor: default;
-  }
-
-  /* Paint chips, down the print's right edge */
-  .palette {
-    position: absolute;
-    top: 0.9rem;
-    right: calc(-0.9rem - var(--frame));
-    z-index: 3;
+  /* The piece's card: a frosted panel beside the art (under it on a phone) */
+  .lb-info {
+    position: relative;
+    z-index: 2;
+    flex-shrink: 0;
+    align-self: flex-end; /* at the bottom, clear of the face in the scene behind it */
     display: flex;
     flex-direction: column;
-    gap: 5px;
+    gap: 1.1rem;
+    width: 320px;
+    max-height: calc(100% - 6rem);
+    margin: 5rem 1.25rem 1.5rem 0;
+    padding: 1.25rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border: 1px solid var(--glass-line);
+    border-radius: 26px;
+    background: var(--glass);
+    color: var(--paper);
+    box-shadow: var(--glass-shadow);
+    backdrop-filter: blur(22px) saturate(1.8);
+    -webkit-backdrop-filter: blur(22px) saturate(1.8);
+    scrollbar-width: none;
     opacity: var(--chrome);
     transition: opacity 0.25s ease;
   }
 
+  .info-text {
+    display: flex;
+    flex-direction: column;
+    gap: 0.9rem;
+  }
+
+  .info-head {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.7rem;
+  }
+
+  /* A dot of the piece's own colour, the same as the block behind it */
+  .info-dot {
+    flex-shrink: 0;
+    width: 12px;
+    height: 12px;
+    margin-top: 0.45rem;
+    border-radius: 50%;
+    background: var(--block);
+    box-shadow: 0 0 0 3px rgb(244 240 232 / 0.08);
+  }
+
+  .info-name {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .info-title {
+    margin: 0;
+    font-family: var(--font-accent);
+    font-size: 1.75rem;
+    font-weight: 400;
+    line-height: 1.05;
+    overflow-wrap: anywhere;
+  }
+
+  .info-date {
+    margin-top: 0.2rem;
+    font-size: 0.85rem;
+    font-variant-numeric: tabular-nums;
+    opacity: 0.55;
+  }
+
+  /* Only a phone folds the rest away */
+  .info-toggle {
+    display: none;
+  }
+
+  .info-more-inner {
+    display: flex;
+    flex-direction: column;
+    gap: 0.8rem;
+  }
+
+  .info-redraw {
+    font-size: 0.88rem;
+    font-weight: 600;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+  }
+
+  .info-description {
+    font-size: 0.92rem;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+    opacity: 0.8;
+  }
+
+  .info-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    list-style: none;
+  }
+
+  .info-tags li {
+    padding: 0.3rem 0.7rem;
+    border-radius: 999px;
+    background: rgb(244 240 232 / 0.09);
+    font-size: 0.75rem;
+    font-weight: 600;
+  }
+
+  /* The actions: one grouped list, as in an iOS settings page */
+  .info-actions {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border-radius: 16px;
+    background: rgb(244 240 232 / 0.06);
+  }
+
+  .info-btn {
+    display: flex;
+    align-items: center;
+    gap: 0.7rem;
+    width: 100%;
+    min-height: 46px;
+    padding: 0 1rem;
+    border: none;
+    background: none;
+    color: var(--paper);
+    font: inherit;
+    font-size: 0.95rem;
+    font-weight: 600;
+    text-align: left;
+    cursor: pointer;
+    transition:
+      background-color 0.2s ease,
+      color 0.2s ease;
+  }
+
+  .info-btn + .info-btn {
+    box-shadow: inset 0 1px 0 rgb(244 240 232 / 0.07);
+  }
+
+  .info-btn:hover {
+    background: rgb(244 240 232 / 0.06);
+  }
+
+  .info-btn:active {
+    background: rgb(244 240 232 / 0.12);
+  }
+
+  .info-btn svg {
+    flex-shrink: 0;
+  }
+
+  .info-btn-text {
+    flex: 1;
+  }
+
+  .info-btn-end {
+    font-variant-numeric: tabular-nums;
+    opacity: 0.55;
+  }
+
+  .info-btn.is-on {
+    background: var(--paper);
+    color: var(--ink);
+  }
+
+  .lb-like.is-on {
+    background: none;
+    color: var(--paper);
+  }
+
+  .lb-like.is-on svg {
+    color: #e5233f;
+  }
+
+  .lb-like.is-loved {
+    background: #e5233f;
+    color: #fff;
+  }
+
+  .lb-like.is-loved svg {
+    color: #fff;
+  }
+
+  /* Paint chips: tap one to copy it */
+  .palette {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 0 0.15rem;
+  }
+
   .chip {
     position: relative;
-    width: 28px;
-    height: 28px;
+    width: 30px;
+    height: 30px;
     padding: 0;
-    border: 3px solid var(--paper);
-    border-radius: 5px;
+    border: 2px solid rgb(244 240 232 / 0.85);
+    border-radius: 50%;
     background: var(--chip);
-    box-shadow: 2px 2px 0 var(--edge-color);
     cursor: pointer;
-    transform: rotate(var(--chip-tilt));
     transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
   }
 
   .chip:hover,
   .chip:focus-visible {
     z-index: 1;
-    transform: rotate(0deg) translateX(4px) scale(1.15);
-  }
-
-  .chip:focus-visible {
-    outline: 3px solid var(--accent-color);
-    outline-offset: 2px;
+    transform: scale(1.15);
   }
 
   .chip-hex {
     position: absolute;
-    top: 50%;
-    left: calc(100% + 7px);
-    padding: 0.15rem 0.45rem 0.05rem;
-    border-radius: 3px;
-    background: var(--paper);
-    color: var(--ink);
-    box-shadow: 2px 2px 0 var(--edge-color);
-    font-family: var(--font-accent);
+    bottom: calc(100% + 8px);
+    left: 50%;
+    padding: 0.3rem 0.6rem;
+    border-radius: 999px;
     font-size: 0.72rem;
-    letter-spacing: 0.03em;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    text-transform: uppercase; /* hex codes */
     white-space: nowrap;
     opacity: 0;
     pointer-events: none;
-    transform: translateY(-50%);
+    transform: translateX(-50%);
     transition: opacity 0.15s ease;
   }
 
@@ -2170,158 +2408,7 @@
     opacity: 1;
   }
 
-  @media (max-width: 768px) {
-    .palette {
-      right: calc(-0.55rem - var(--frame));
-      gap: 3px;
-    }
-
-    .chip {
-      width: 21px;
-      height: 21px;
-      border-width: 2px;
-    }
-
-    /* No room past the screen's edge: the code shows over the art instead */
-    .chip-hex {
-      right: calc(100% + 7px);
-      left: auto;
-    }
-
-    .print-actions {
-      left: 0.3rem;
-      gap: 0.4rem;
-    }
-  }
-
-  .tag-head {
-    display: flex;
-    align-items: center;
-    gap: 0.55rem;
-    width: 100%;
-    padding: 0.6rem 0.9rem 0.45rem 0.75rem;
-    border: none;
-    background: transparent;
-    color: inherit;
-    font-family: var(--font-accent);
-    font-size: 1.05rem;
-    line-height: 1.15;
-    letter-spacing: 0.02em;
-    text-align: left;
-  }
-
-  button.tag-head {
-    cursor: pointer;
-  }
-
-  .tag-hole {
-    flex-shrink: 0;
-    width: 10px;
-    height: 10px;
-    margin-bottom: 0.15rem;
-    border-radius: 50%;
-    background: var(--ink);
-  }
-
-  .tag-title {
-    flex: 1;
-    min-width: 0;
-    overflow-wrap: anywhere;
-  }
-
-  .tag-chevron {
-    flex-shrink: 0;
-    margin-bottom: 0.15rem;
-    transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
-  }
-
-  .tag-more {
-    display: grid;
-    grid-template-rows: 0fr;
-    transition: grid-template-rows 0.3s ease;
-  }
-
-  .tag-more-inner {
-    min-height: 0;
-    overflow: hidden;
-    visibility: hidden;
-    display: flex;
-    flex-direction: column;
-    gap: 0.45rem;
-    padding: 0 0.9rem 0 calc(0.75rem + 10px + 0.55rem);
-    transition: visibility 0.3s;
-  }
-
-  .hang-tag.is-open .tag-more {
-    grid-template-rows: 1fr;
-  }
-
-  .hang-tag.is-open .tag-more-inner {
-    visibility: visible;
-  }
-
-  .hang-tag.is-open .tag-chevron {
-    transform: rotate(180deg);
-  }
-
-  @media (hover: hover) {
-    .hang-tag:hover {
-      transform: rotate(0deg);
-    }
-
-    .hang-tag:hover .tag-more {
-      grid-template-rows: 1fr;
-    }
-
-    .hang-tag:hover .tag-more-inner {
-      visibility: visible;
-    }
-
-    .hang-tag:hover .tag-chevron {
-      transform: rotate(180deg);
-    }
-  }
-
-  .tag-description {
-    font-size: 0.85rem;
-    line-height: 1.45;
-    overflow-wrap: anywhere;
-  }
-
-  .tag-date {
-    font-size: 0.72rem;
-    font-weight: 700;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
-    font-variant-numeric: tabular-nums;
-  }
-
-  .tag-redraw {
-    font-size: 0.8rem;
-    font-weight: 700;
-    line-height: 1.35;
-    overflow-wrap: anywhere;
-  }
-
-  .tag-cats {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.35rem;
-    list-style: none;
-    padding-bottom: 0.75rem;
-  }
-
-  .tag-cats li {
-    padding: 0.12rem 0.6rem;
-    border: 1.5px solid var(--ink);
-    border-radius: 9999px;
-    font-size: 0.66rem;
-    font-weight: 700;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-  }
-
-  /* Arrows: each button fills its half of the stage, with a chunky paper face at the screen's edge */
+  /* Arrows: each button fills its half of the stage, with a round glass face at the screen's edge */
   .lb-arrow {
     position: absolute;
     top: 0;
@@ -2337,13 +2424,11 @@
   }
 
   .lb-arrow--prev {
-    --lean: -5deg;
     left: 0;
     justify-content: flex-start;
   }
 
   .lb-arrow--next {
-    --lean: 5deg;
     right: 0;
     justify-content: flex-end;
   }
@@ -2351,47 +2436,58 @@
   .lb-arrow-face {
     display: grid;
     place-items: center;
-    width: 54px;
-    height: 54px;
+    width: 50px;
+    height: 50px;
     border-radius: 50%;
-    background: var(--paper);
-    color: var(--ink);
-    box-shadow: 4px 4px 0 var(--edge-color);
     opacity: var(--chrome);
-    transform: rotate(var(--lean));
     transition:
       opacity 0.25s ease,
-      transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1),
+      transform 0.2s ease,
       background-color 0.2s ease;
   }
 
   .lb-arrow:hover .lb-arrow-face {
-    background: var(--accent-color);
-    transform: rotate(0deg) scale(1.12);
+    transform: scale(1.06);
   }
 
   .lb-arrow:active .lb-arrow-face {
-    transform: rotate(0deg) scale(0.94);
+    transform: scale(0.94);
   }
 
-  /* Thumbnail strip: the current piece is always the one in the middle */
-  .lb-strip {
-    --thumb: 64px;
-
+  /* The strip: a scrubber in a frosted dock, as in Photos. Slim slivers, the current piece
+     opened out to a square, kept in the middle except near either end. */
+  .lb-dock {
     position: relative;
     z-index: 2;
     flex-shrink: 0;
+    align-self: center;
+    width: min(620px, calc(100% - 2rem));
+    margin: 0.3rem 0 calc(1rem + env(safe-area-inset-bottom));
+    padding: 6px;
+    border: 1px solid var(--glass-line);
+    border-radius: 18px;
+    background: var(--glass);
+    box-shadow: var(--glass-shadow);
+    backdrop-filter: blur(22px) saturate(1.8);
+    -webkit-backdrop-filter: blur(22px) saturate(1.8);
+    opacity: var(--chrome);
+    transition: opacity 0.25s ease;
+  }
+
+  .lb-strip {
+    --thumb: 46px;
+    --sliver: 28px;
+
+    position: relative;
     display: flex;
     align-items: center;
-    gap: 0.7rem;
-    padding: 1.1rem calc(50% - var(--thumb) / 2) 1.25rem;
+    gap: 3px;
+    padding: 2px 8%;
     overflow-x: auto;
     overflow-y: hidden;
     scrollbar-width: none;
-    opacity: var(--chrome);
-    mask-image: linear-gradient(to right, transparent, #000 10%, #000 90%, transparent);
-    -webkit-mask-image: linear-gradient(to right, transparent, #000 10%, #000 90%, transparent);
-    transition: opacity 0.25s ease;
+    mask-image: linear-gradient(to right, transparent, #000 8%, #000 92%, transparent);
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 8%, #000 92%, transparent);
   }
 
   .lb-strip::-webkit-scrollbar {
@@ -2399,49 +2495,33 @@
   }
 
   .thumb {
-    flex: 0 0 var(--thumb);
-    width: var(--thumb);
+    flex: 0 0 var(--sliver);
     height: var(--thumb);
     padding: 0;
-    border: 3px solid var(--paper);
-    border-radius: 10px;
-    background: var(--paper);
-    box-shadow: 3px 3px 0 var(--edge-color);
+    border: none;
+    border-radius: 6px;
+    background: none;
     overflow: hidden;
     cursor: pointer;
-    opacity: 0.5;
-    transform: rotate(-3deg);
-    transition:
-      opacity 0.2s ease,
-      transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1),
-      border-color 0.2s ease;
-  }
-
-  .thumb:nth-child(even) {
-    transform: rotate(2.5deg);
-  }
-
-  .thumb:nth-child(3n) {
-    transform: rotate(-1.5deg);
+    opacity: 0.6;
+    transition: opacity 0.2s ease;
   }
 
   .thumb:hover {
     opacity: 1;
-    transform: translateY(-4px) rotate(0deg);
   }
 
   .thumb.is-active {
-    border-color: var(--accent-color);
-    background: var(--accent-color);
+    flex-basis: var(--thumb);
+    margin: 0 6px;
+    border-radius: 10px;
     opacity: 1;
-    transform: translateY(-7px) scale(1.14) rotate(0deg);
   }
 
   .thumb img {
     display: block;
     width: 100%;
     height: 100%;
-    border-radius: 6px;
     object-fit: cover;
     pointer-events: none;
   }
@@ -2454,12 +2534,18 @@
     position: absolute;
     inset: 0;
     z-index: 3;
+    overflow-x: hidden; /* the colour block may poke past a phone's edge */
     overflow-y: auto;
     overscroll-behavior: contain;
     padding: 1.1rem 1.5rem 5rem;
-    background-color: var(--primary-color);
-    background-image: radial-gradient(rgba(244, 240, 232, 0.05) 1px, transparent 1px);
-    background-size: 22px 22px;
+    background: linear-gradient(
+        104deg,
+        oklch(from var(--block) 0.34 min(c, 0.11) var(--shade-hue)) 34%,
+        oklch(from var(--block) 0.28 min(c, 0.09) var(--shade-hue)) 34%
+      )
+      fixed;
+    scrollbar-width: thin;
+    scrollbar-color: rgb(244 240 232 / 0.2) transparent;
   }
 
   .dt-head {
@@ -2471,22 +2557,14 @@
     padding-right: 10rem; /* clear of Share and close */
   }
 
-  .dt-back {
-    transform: rotate(-3deg);
-  }
-
   .dt-title {
     margin: 0;
-    padding: 0.4rem 0.95rem 0.25rem;
-    border-radius: 4px;
-    background: var(--accent-color);
-    color: var(--ink);
-    box-shadow: 3px 3px 0 var(--edge-color);
+    color: var(--paper);
     font-family: var(--font-accent);
-    font-size: clamp(1.2rem, 3vw, 1.75rem);
+    font-size: clamp(1.4rem, 3.2vw, 2rem);
     font-weight: 400;
     line-height: 1.1;
-    transform: rotate(1.5deg);
+    letter-spacing: 0.01em;
   }
 
   .dt-main {
@@ -2510,14 +2588,17 @@
 
   /* Sized off the screen, not the column, so the frame always hugs the art */
   .dt-print img {
+    position: relative;
     display: block;
     width: min(calc(100vw - var(--side) - 8rem), calc((100vh - 10rem) * var(--ratio)), 1100px);
     aspect-ratio: var(--ratio);
     object-fit: contain;
     border: var(--mat) solid var(--paper);
-    border-radius: 6px;
+    border-radius: 8px;
+    outline: 2px solid #111;
+    outline-offset: calc(var(--mat) * -1 - 2px);
     background: var(--paper);
-    box-shadow: 10px 10px 0 var(--edge-color);
+    box-shadow: 8px 8px 0 var(--edge-color);
   }
 
   .dt-caption {
@@ -2527,14 +2608,12 @@
     display: flex;
     align-items: baseline;
     gap: 0.4rem;
-    padding: 0.35rem 0.85rem 0.2rem;
-    border-radius: 4px;
-    background: var(--accent-color);
-    color: var(--ink);
-    box-shadow: 3px 3px 0 var(--edge-color);
-    font-family: var(--font-accent);
-    letter-spacing: 0.02em;
-    transform: rotate(-2deg);
+    padding: 0.55rem 1rem;
+    border-radius: 999px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    line-height: 1;
+    transform: rotate(calc(var(--tilt) * -1));
   }
 
   .dt-caption-of {
@@ -2559,51 +2638,46 @@
     list-style: none;
     overflow-y: auto;
     scrollbar-width: thin;
-    scrollbar-color: var(--accent-color) transparent;
+    scrollbar-color: rgb(244 240 232 / 0.2) transparent;
   }
 
+  /* The shots: glass cards, the picked one cream */
   .dt-shot {
     display: block;
     width: 100%;
-    padding: 6px 6px 0.35rem;
-    border: none;
-    border-radius: 6px;
-    background: var(--paper);
-    color: var(--ink);
-    box-shadow: 4px 4px 0 var(--edge-color);
-    font-family: var(--font-accent);
-    font-size: 0.95rem;
-    letter-spacing: 0.02em;
+    padding: 6px 6px 0.5rem;
+    border: 1px solid var(--glass-line);
+    border-radius: 16px;
+    background: rgb(244 240 232 / 0.06);
+    color: var(--paper);
+    font-family: var(--ui-font);
+    font-size: 0.82rem;
+    font-weight: 600;
     cursor: pointer;
-    opacity: 0.65;
-    transform: rotate(-1.5deg);
+    opacity: 0.7;
     transition:
       opacity 0.2s ease,
-      transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1),
-      background-color 0.2s ease;
-  }
-
-  .dt-shots li:nth-child(even) .dt-shot {
-    transform: rotate(1.5deg);
+      background-color 0.2s ease,
+      color 0.2s ease;
   }
 
   .dt-shots li .dt-shot:hover {
     opacity: 1;
-    transform: rotate(0deg) scale(1.03);
   }
 
   .dt-shots li .dt-shot.is-active {
-    background: var(--accent-color);
+    border-color: transparent;
+    background: var(--paper);
+    color: var(--ink);
     opacity: 1;
-    transform: rotate(0deg);
   }
 
   .dt-shot img {
     display: block;
     width: 100%;
     aspect-ratio: var(--ratio);
-    margin-bottom: 0.3rem;
-    border-radius: 3px;
+    margin-bottom: 0.45rem;
+    border-radius: 11px;
     object-fit: cover;
     pointer-events: none;
   }
@@ -2613,8 +2687,38 @@
     position: absolute;
     inset: var(--mat);
     overflow: hidden;
-    border-radius: 2px;
-    background: color-mix(in srgb, var(--ink) 10%, var(--paper));
+  }
+
+  /* The ink frame line, over whatever's moving */
+  .dt-draw::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    border: 2px solid #111;
+  }
+
+  /* The page it's drawn on: paper with a slanted patch of tone */
+  .dt-draw :global(.draw-page) {
+    height: 100%;
+    background:
+      linear-gradient(112deg, var(--paper) 58%, transparent 58%),
+      radial-gradient(circle, rgb(0 0 0 / 0.22) 1.4px, transparent 1.9px) 0 0 / 8px 8px,
+      var(--paper);
+  }
+
+  .dt-draw :global(.draw-band),
+  .dt-draw :global(.draw-band i) {
+    position: absolute;
+    inset: 0;
+    background: #111;
+    clip-path: inset(0 100% 0 0);
+  }
+
+  .dt-draw :global(.draw-band i) {
+    background:
+      radial-gradient(circle, rgb(0 0 0 / 0.2) 1.4px, transparent 1.9px) 0 0 / 8px 8px,
+      var(--block);
   }
 
   /* On the main print: right over the art, inside the frame (which is the print's border) */
@@ -2630,16 +2734,21 @@
     height: 100%;
   }
 
+  /* Titles left as text are set in Cubic, which isn't on the site: the site's own lettering stands in */
+  .dt-draw :global(svg text) {
+    font-family: Cubic-Regular, Cubic, var(--font-accent) !important;
+  }
+
   /* On the print's bottom edge, across from the caption */
   .dt-draw-play {
     position: absolute;
     right: 0.8rem;
     bottom: -1.1rem;
-    transform: rotate(2deg);
+    transform: rotate(calc(var(--tilt) * -1));
   }
 
   .lb :focus-visible {
-    outline: 3px solid var(--accent-color);
+    outline: 2px solid var(--accent-color);
     outline-offset: 3px;
   }
 
@@ -2664,10 +2773,144 @@
     outline-offset: 3px;
   }
 
+  /* Narrower screens: the card goes under the art, the description folds away behind a
+     chevron, and the actions become a row of pills */
+  @media (max-width: 900px) {
+    .scene-sliver {
+      display: none;
+    }
+
+    .scene-ghost {
+      clip-path: polygon(80% 0, 100% 0, 100% 100%, 48% 100%);
+    }
+
+    .scene-ghost img {
+      left: 74%;
+      opacity: 0.18;
+      height: 100%;
+      clip-path: none;
+    }
+
+    .lb-body {
+      flex-direction: column;
+    }
+
+    .lb-info {
+      align-self: stretch;
+      gap: 0.8rem;
+      width: auto;
+      max-height: 45%;
+      margin: 0 0.9rem 0.5rem;
+      padding: 0.85rem 0.95rem;
+      border-radius: 22px;
+    }
+
+    .info-dot {
+      margin-top: 0.35rem;
+    }
+
+    .info-title {
+      font-size: 1.25rem;
+    }
+
+    .info-date {
+      margin-top: 0.1rem;
+      font-size: 0.78rem;
+    }
+
+    .info-toggle {
+      flex-shrink: 0;
+      display: grid;
+      place-items: center;
+      width: 32px;
+      height: 32px;
+      padding: 0;
+      border: none;
+      border-radius: 50%;
+      background: rgb(244 240 232 / 0.09);
+      color: var(--paper);
+      cursor: pointer;
+    }
+
+    .info-toggle svg {
+      transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .lb-info.is-open .info-toggle svg {
+      transform: rotate(180deg);
+    }
+
+    .info-more {
+      display: grid;
+      grid-template-rows: 0fr;
+      margin-top: -0.9rem; /* no gap while folded */
+      transition:
+        grid-template-rows 0.3s ease,
+        margin-top 0.3s ease;
+    }
+
+    .info-more-inner {
+      min-height: 0;
+      overflow: hidden;
+      visibility: hidden;
+      transition: visibility 0.3s;
+    }
+
+    .lb-info.is-open .info-more {
+      grid-template-rows: 1fr;
+      margin-top: 0;
+    }
+
+    .lb-info.is-open .info-more-inner {
+      visibility: visible;
+    }
+
+    .info-actions {
+      flex-direction: row;
+      gap: 0.4rem;
+      overflow-x: auto;
+      border-radius: 0;
+      background: none;
+      scrollbar-width: none;
+    }
+
+    .info-btn {
+      flex: none;
+      width: auto;
+      min-height: 38px;
+      gap: 0.45rem;
+      padding: 0 0.9rem;
+      border-radius: 999px;
+      background: rgb(244 240 232 / 0.09);
+      font-size: 0.85rem;
+    }
+
+    .info-btn + .info-btn {
+      box-shadow: none;
+    }
+
+    .lb-like.is-on {
+      background: rgb(244 240 232 / 0.09);
+    }
+
+    svg.info-btn-end {
+      display: none;
+    }
+
+    .palette {
+      gap: 6px;
+    }
+
+    .chip {
+      width: 24px;
+      height: 24px;
+    }
+  }
+
   /* Phones: swipe and the strip do the navigating, the art gets the width */
   @media (max-width: 768px) {
     .lb-stage {
-      padding: 4.2rem 0.9rem 2.6rem;
+      padding: 4.2rem 0.9rem 1.6rem;
     }
 
     .lb-arrow {
@@ -2692,39 +2935,31 @@
     }
 
     .lb-label {
-      font-size: 0.95rem;
+      padding: 0.5rem 0.85rem;
+      font-size: 0.85rem;
     }
 
     .compare-knob {
-      width: 34px;
-      height: 34px;
+      width: 30px;
+      height: 46px;
     }
 
     .print {
-      box-shadow: 6px 6px 0 var(--edge-color);
+      box-shadow: 5px 5px 0 var(--edge-color);
     }
 
-    .print::before {
-      width: 72px;
-      height: 20px;
-      top: calc(-10px - var(--frame));
+    .print-block {
+      transform: translate(3%, 3%);
     }
 
-    .hang-tag {
-      right: -0.4rem;
-      max-width: min(15rem, 66vw);
-    }
-
-    .tag-head {
-      font-size: 0.95rem;
+    .lb-dock {
+      width: calc(100% - 1.8rem);
+      margin-bottom: calc(0.8rem + env(safe-area-inset-bottom));
     }
 
     .lb-strip {
-      --thumb: 50px;
-
-      gap: 0.55rem;
-      padding-top: 1rem;
-      padding-bottom: calc(0.9rem + env(safe-area-inset-bottom));
+      --thumb: 42px;
+      --sliver: 24px;
     }
 
     /* Details in one column: the print, the shots in a sideways row, then the vector */
@@ -2748,7 +2983,7 @@
 
     .dt-print img {
       width: min(calc(100vw - 2.6rem), calc((100vh - 12rem) * var(--ratio)));
-      box-shadow: 6px 6px 0 var(--edge-color);
+      box-shadow: 5px 5px 0 var(--edge-color);
     }
 
     .dt-shots {
@@ -2767,7 +3002,7 @@
   /* Narrow phones: the labels shrink to their icons (the text stays for screen readers) */
   @media (max-width: 420px) {
     .lb-label {
-      padding: 0.55rem 0.6rem;
+      padding: 0.55rem;
     }
 
     .lb-label-text {
@@ -2788,26 +3023,27 @@
     }
 
     .lb-strip {
-      --thumb: 40px;
-
-      padding-top: 0.7rem;
-      padding-bottom: 0.6rem;
+      --thumb: 36px;
+      --sliver: 22px;
     }
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .lb-dim,
+    .lb-scene,
+    .lb-scene div,
+    .print-block,
     .lb-close,
     .lb-label,
     .lb-counter,
     .lb-arrow-face,
-    .lb-strip,
-    .hang-tag,
+    .lb-dock,
+    .lb-info,
+    .info-btn,
+    .info-toggle svg,
+    .info-more,
+    .info-more-inner,
     .thumb,
     .dt-shot,
-    .tag-more,
-    .tag-chevron,
-    .print::before,
     .print-img,
     .compare-line {
       transition: none;

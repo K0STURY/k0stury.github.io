@@ -1,0 +1,72 @@
+---
+// Flip between the lab's variants. Every link reloads the page, so each variant's scripts run fresh.
+import { LAB_VARIANTS } from "./lab-data";
+
+// `top`: at the top right instead, for a page with its own bar at the bottom
+const { current, top = false } = Astro.props as { current?: string; top?: boolean };
+---
+
+<nav class:list={["labswitch", top && "labswitch--top"]} aria-label="Lab variants">
+  <a href="/lab" data-astro-reload aria-current={!current ? "page" : undefined}>Lab</a>
+  {
+    LAB_VARIANTS.map((v) => (
+      <a href={`/lab/${v.slug}`} data-astro-reload aria-current={current === v.slug ? "page" : undefined}>
+        {v.name}
+      </a>
+    ))
+  }
+</nav>
+
+<style>
+  .labswitch {
+    position: fixed;
+    bottom: 16px;
+    left: 50%;
+    z-index: 60;
+    display: flex;
+    gap: 4px;
+    padding: 5px;
+    border-radius: 999px;
+    background: #0c0b0e;
+    box-shadow: 0 6px 24px rgb(0 0 0 / 0.45);
+    transform: translateX(-50%);
+    font: 600 0.85rem/1 system-ui, sans-serif;
+  }
+
+  /* Up in the top strip, on one line that scrolls sideways if it has to */
+  .labswitch--top {
+    top: 8px;
+    right: 12px;
+    bottom: auto;
+    left: auto;
+    max-width: calc(100% - 24px);
+    overflow-x: auto;
+    scrollbar-width: none;
+    transform: none;
+  }
+
+  .labswitch--top a {
+    white-space: nowrap;
+  }
+
+  .labswitch a {
+    padding: 8px 13px;
+    border-radius: 999px;
+    color: #a8a3ad;
+    text-decoration: none;
+  }
+
+  .labswitch a:hover {
+    color: #f4f0e8;
+  }
+
+  .labswitch a[aria-current="page"] {
+    background: #f4f0e8;
+    color: #1a1820;
+  }
+
+  .labswitch a:focus-visible {
+    outline: 2px solid var(--accent-color);
+    outline-offset: 2px;
+  }
+</style>

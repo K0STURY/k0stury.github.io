@@ -1,0 +1,372 @@
+---
+// Lab variant "Dither" (after allen.velazco.se): a narrow monospace column, Quil in pixels to
+// poke, ░▒▓ rules between sections. The one big thing: a highlight across the full width in two-tone
+// dither, with a lens that follows the pointer and shows it in its real colours.
+import type { LabPiece } from "./lab-data";
+import { links } from "./lab-data";
+import { getMascotFrames } from "src/helpers/mascot";
+import DitherArt from "./dither-art.astro";
+
+const { pieces } = Astro.props as { pieces: LabPiece[] };
+
+const highlights = pieces.filter((p) => p.highlight).slice(0, 5);
+const newest = pieces.filter((p) => !p.highlight).slice(0, 4);
+const band = pieces.find((p) => p.title === "Uni Quil") ?? highlights[0] ?? pieces[0];
+const [idle, poke] = await Promise.all([getMascotFrames("idle"), getMascotFrames("click")]);
+
+// A rule's texture: blocks of shade in a fixed, irregular run
+const shades = "░▒▓█";
+const rule = Array.from({ length: 140 }, (_, i) => shades[(Math.imul(i + 3, 2654435761) >>> 28) % 4]).join("");
+---
+
+<div class="dith">
+  <header class="col top">
+    <a href="/" class="mark">kostur</a>
+    <nav aria-label="Site">
+      <a href="/#gallery-scene"><span>::</span> gallery</a>
+      <a href="/board"><span>::</span> board</a>
+      <a href="/process"><span>::</span> process</a>
+    </nav>
+  </header>
+
+  <main>
+    <div class="col">
+      <section class="hero">
+        <button class="quil" type="button" id="dith-quil" data-idle={JSON.stringify(idle)} data-poke={JSON.stringify(poke)}>
+          <canvas width="44" height="44" aria-hidden="true"></canvas>
+          <span>poke me!</span>
+        </button>
+        <div>
+          <h1>Kostur</h1>
+          <p class="role">character artist, flat vector</p>
+          <p class="links">
+            <a href={links.discord} target="_blank" rel="noopener noreferrer">Discord</a>
+            <span aria-hidden="true">░</span>
+            <a href={links.itch} target="_blank" rel="noopener noreferrer">Itch.io</a>
+            <span aria-hidden="true">░</span>
+            <a href={links.code} target="_blank" rel="noopener noreferrer">Code</a>
+          </p>
+        </div>
+      </section>
+
+      <p class="intro">
+        Hi! I'm Kostur. I draw characters out of flat, hard-edged shapes in Affinity Designer: witches, demons, and Quil,
+        the horned girl poking you from the corner. Lately I'm redrawing old pieces to see how far I've come.
+      </p>
+
+      <div class="rule"><h2>Highlights</h2><span aria-hidden="true">{rule}</span></div>
+      <ul class="rows">
+        {
+          highlights.map((p) => (
+            <li class="row">
+              <span class="year">{p.year}</span>
+              <div class="what">
+                <button type="button" data-art={p.id}>{p.title}</button>
+                {p.description && <p>{p.description}</p>}
+                <p class="tags">
+                  {p.tags.map((tag, i) => (
+                    <>
+                      {i > 0 && <span aria-hidden="true"> ░ </span>}
+                      {tag.toLowerCase()}
+                    </>
+                  ))}
+                </p>
+              </div>
+              <button class="thumb" type="button" data-art={p.id} aria-label={p.title}>
+                <img src={p.thumb} alt="" loading="lazy" />
+              </button>
+            </li>
+          ))
+        }
+      </ul>
+    </div>
+
+    <DitherArt id={band.id} src={band.full} title={band.title} class="band" />
+
+    <div class="col">
+      <div class="rule"><h2>Newest</h2><span aria-hidden="true">{rule}</span></div>
+      <ul class="rows">
+        {
+          newest.map((p) => (
+            <li class="row">
+              <span class="year">{p.year}</span>
+              <div class="what">
+                <button type="button" data-art={p.id}>{p.title}</button>
+                <p class="tags">{p.tags.map((tag) => tag.toLowerCase()).join(" ░ ")}</p>
+              </div>
+              <button class="thumb" type="button" data-art={p.id} aria-label={p.title}>
+                <img src={p.thumb} alt="" loading="lazy" />
+              </button>
+            </li>
+          ))
+        }
+      </ul>
+      <a class="more" href="/#gallery-scene">[:: all {pieces.length} pieces]</a>
+    </div>
+  </main>
+</div>
+
+<script>
+  // Quil in pixels: drawn small and blown up, cycling her idle frames; a poke plays her wake-up once
+  function pixelQuil(button: HTMLElement) {
+    const canvas = button.querySelector("canvas")!;
+    const ctx = canvas.getContext("2d")!;
+    type Frame = { src: string; ms: number };
+    const load = (frames: Frame[]) => frames.map((f) => ({ ...f, img: Object.assign(new Image(), { src: f.src }) }));
+    const idle = load(JSON.parse(button.dataset.idle!));
+    const poke = load(JSON.parse(button.dataset.poke!));
+    if (!idle.length) return;
+    let frames = idle;
+    let at = 0;
+    let timer: ReturnType<typeof setTimeout>;
+    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const step = () => {
+      const frame = frames[at];
+      const paint = () => {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(frame.img, 0, 0, canvas.width, canvas.height);
+      };
+      if (frame.img.complete) paint();
+      else frame.img.onload = paint;
+      if (still) return;
+      timer = setTimeout(step, frame.ms);
+      at++;
+      if (at === frames.length) {
+        frames = idle; // after a poke, back to idling
+        at = 0;
+      }
+    };
+    step();
+    button.addEventListener("click", () => {
+      if (!poke.length || still) return;
+      clearTimeout(timer);
+      frames = poke;
+      at = 0;
+      step();
+    });
+  }
+
+  const quil = document.getElementById("dith-quil");
+  if (quil) pixelQuil(quil);
+</script>
+
+<style>
+  .dith {
+    --dim: #8a8592;
+    --rule: #2d2a33;
+
+    font-family: "Martian Mono", ui-monospace, monospace;
+    font-size: 13px;
+    line-height: 1.7;
+    color: #d9d4cc;
+  }
+
+  .col {
+    max-width: 860px;
+    margin: 0 auto;
+    padding: 0 28px;
+  }
+
+  .top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    height: 64px;
+  }
+
+  .mark {
+    color: var(--text-color);
+    font-weight: 700;
+    text-decoration: none;
+  }
+
+  .top nav {
+    display: flex;
+    gap: 20px;
+  }
+
+  .top nav a {
+    color: var(--dim);
+    text-decoration: none;
+  }
+
+  .top nav span {
+    color: var(--accent-color);
+  }
+
+  .top nav a:hover,
+  .top nav a:focus-visible {
+    color: var(--text-color);
+  }
+
+  .hero {
+    display: grid;
+    grid-template-columns: 150px minmax(0, 1fr);
+    align-items: center;
+    gap: 44px;
+    padding: 80px 0 36px;
+  }
+
+  .quil {
+    display: grid;
+    justify-items: center;
+    gap: 6px;
+    padding: 0;
+    border: none;
+    background: none;
+    color: var(--dim);
+    font: inherit;
+    font-size: 11px;
+    cursor: pointer;
+  }
+
+  .quil canvas {
+    width: 132px;
+    height: 132px;
+    image-rendering: pixelated;
+  }
+
+  h1 {
+    margin: 0;
+    font-size: 2.6rem;
+    font-weight: 700;
+    line-height: 1.1;
+    color: var(--text-color);
+  }
+
+  .role {
+    margin: 6px 0 10px;
+    color: var(--dim);
+  }
+
+  .links {
+    display: flex;
+    gap: 10px;
+    margin: 0;
+  }
+
+  .links span {
+    color: var(--dim);
+  }
+
+  .links a,
+  .intro a {
+    color: var(--text-color);
+    text-underline-offset: 3px;
+  }
+
+  .intro {
+    max-width: 62ch;
+    margin: 0 0 76px;
+  }
+
+  .rule {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    overflow: hidden;
+    margin-bottom: 8px;
+    white-space: nowrap;
+  }
+
+  .rule h2 {
+    flex-shrink: 0;
+    margin: 0;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--text-color);
+  }
+
+  .rule span {
+    color: #57525f;
+    letter-spacing: -1px;
+  }
+
+  .rows {
+    margin: 0 0 20px;
+    padding: 0;
+    list-style: none;
+  }
+
+  .row {
+    display: grid;
+    grid-template-columns: 80px minmax(0, 1fr) 170px;
+    gap: 26px;
+    padding: 24px 0;
+    border-bottom: 1px solid var(--rule);
+  }
+
+  .year {
+    color: var(--dim);
+  }
+
+  .what button {
+    padding: 0;
+    border: none;
+    background: none;
+    color: var(--accent-color);
+    font: inherit;
+    font-weight: 700;
+    cursor: zoom-in;
+  }
+
+  .what button:hover,
+  .what button:focus-visible {
+    text-decoration: underline;
+  }
+
+  .what p {
+    margin: 6px 0 0;
+  }
+
+  .tags {
+    color: var(--dim);
+  }
+
+  .thumb {
+    padding: 0;
+    border: none;
+    background: none;
+    cursor: zoom-in;
+  }
+
+  .thumb img {
+    display: block;
+    width: 100%;
+    aspect-ratio: 16 / 10;
+    object-fit: cover;
+  }
+
+  .dith :global(.band) {
+    height: clamp(260px, 42vw, 420px);
+    margin: 70px 0;
+  }
+
+  .more {
+    display: inline-block;
+    margin: 10px 0 140px;
+    color: var(--accent-color);
+    text-decoration: none;
+  }
+
+  .dith :focus-visible {
+    outline: 2px solid var(--accent-color);
+    outline-offset: 3px;
+  }
+
+  @media (max-width: 700px) {
+    .hero {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 20px;
+      justify-items: start;
+    }
+
+    .row {
+      grid-template-columns: minmax(0, 1fr) 110px;
+    }
+
+    .year {
+      display: none;
+    }
+  }
+</style>

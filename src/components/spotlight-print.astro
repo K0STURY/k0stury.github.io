@@ -1,0 +1,178 @@
+---
+// One piece at a time on a flat block of its boldest colour, set off behind it like a poster.
+// Every few seconds the next Highlight drops in and the block changes colour. It holds still
+// while it (or anything inside its nearest [data-spotlight-hold]) is hovered or focused, while
+// the viewer is open, and always for reduced motion. Each change is announced on it as a
+// "spotlight:change" event with the piece's src and color. Clicking the piece opens it in the viewer,
+// so the page needs a Lightbox holding every piece.
+import getAllArt from "@api/art";
+import sortByDesc from "src/helpers/utils";
+import { getArtImages } from "src/helpers/art-images";
+import { getArtColorInfo } from "src/helpers/art-color";
+
+interface Props {
+  class?: string;
+  caption?: boolean; // the piece's title under it
+  skip?: number[]; // pieces already shown nearby, so the spotlight doesn't repeat them
+}
+const { class: className, caption = true, skip = [] } = Astro.props;
+
+const arts = (await getAllArt()).sort(sortByDesc);
+const highlights = arts.filter((art) => art.tags.includes("Highlights") && !skip.includes(art.id));
+const picks = highlights.length >= 2 ? highlights : arts.slice(0, 6);
+const colors = await getArtColorInfo(picks.map((art) => art.id));
+const slides = await Promise.all(
+  picks.map(async (art) => ({
+    id: art.id,
+    title: art.title || "Untitled",
+    src: (await getArtImages(art.default)).full,
+    // The block takes the piece's accent, its boldest colour, so even a pale piece gets a strong one
+    color: colors.get(art.id)!.accent,
+  })),
+);
+const first = slides[0];
+---
+
+<figure class:list={["spotlight", className]} style={`--block:${first.color}`}>
+  <div class="spot-frame">
+    <div class="spot-block" aria-hidden="true"></div>
+    <button class="spot-print" type="button" aria-label={`Open ${first.title}`}>
+      <img src={first.src} alt="" fetchpriority="high" decoding="async" />
+    </button>
+  </div>
+  {caption && <figcaption class="spot-caption">{first.title}</figcaption>}
+  <script is:inline type="application/json" class="spot-slides" set:html={JSON.stringify(slides)} />
+</figure>
+
+<script>
+  const SLIDE_MS = 6000;
+  let timers: ReturnType<typeof setInterval>[] = [];
+
+  document.addEventListener("astro:before-swap", () => timers.forEach(clearInterval));
+
+  document.addEventListener("astro:page-load", () => {
+    timers.forEach(clearInterval);
+    timers = [];
+    document.querySelectorAll<HTMLElement>(".spotlight").forEach((spot) => {
+      const slides: { id: number; title: string; src: string; color: string }[] = JSON.parse(
+        spot.querySelector(".spot-slides")!.textContent!,
+      );
+      const print = spot.querySelector<HTMLElement>(".spot-print")!;
+      const img = print.querySelector("img")!;
+      const caption = spot.querySelector(".spot-caption");
+      let at = 0;
+      let held = false;
+
+      print.addEventListener("click", () =>
+        document.dispatchEvent(
+          new CustomEvent("lightbox:open", { detail: { id: slides[at].id, filter: "all", source: print } }),
+        ),
+      );
+
+      const preload = (i: number) => (new Image().src = slides[i % slides.length].src);
+
+      // The print drops away and the next one lands, while the block behind changes colour
+      async function show(next: number) {
+        const slide = slides[next];
+        const incoming = new Image();
+        incoming.src = slide.src;
+        await incoming.decode().catch(() => {}); // swap only once it can paint straight away
+        const out = print.animate(
+          [{ transform: "none", opacity: 1 }, { transform: "translateY(24px) rotate(5deg) scale(0.94)", opacity: 0 }],
+          { duration: 260, easing: "ease-in", fill: "forwards" },
+        );
+        await out.finished;
+        at = next;
+        img.src = slide.src;
+        if (caption) caption.textContent = slide.title;
+        print.setAttribute("aria-label", `Open ${slide.title}`);
+        spot.style.setProperty("--block", slide.color);
+        spot.dispatchEvent(new CustomEvent("spotlight:change", { bubbles: true, detail: slide }));
+        print.animate(
+          [{ transform: "translateY(-36px) rotate(-6deg) scale(1.06)", opacity: 0 }, { transform: "none", opacity: 1 }],
+          { duration: 520, easing: "cubic-bezier(0.34, 1.56, 0.64, 1)" },
+        );
+        out.cancel();
+        preload(next + 1);
+      }
+
+      if (slides.length < 2 || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      preload(1);
+      const hold = spot.closest<HTMLElement>("[data-spotlight-hold]") ?? spot;
+      hold.addEventListener("pointerenter", () => (held = true));
+      hold.addEventListener("pointerleave", () => (held = false));
+      hold.addEventListener("focusin", () => (held = true));
+      hold.addEventListener("focusout", () => (held = false));
+      timers.push(
+        setInterval(() => {
+          if (held || document.hidden || document.querySelector(".lb")) return;
+          show((at + 1) % slides.length);
+        }, SLIDE_MS),
+      );
+    });
+  });
+</script>
+
+<style>
+  .spotlight {
+    --offset: 7%; /* how far the colour block sits out from under the print */
+
+    position: relative;
+    margin: 0;
+  }
+
+  .spot-frame {
+    position: relative;
+  }
+
+  .spot-block {
+    position: absolute;
+    inset: 0;
+    border-radius: 10px;
+    background: var(--block);
+    transform: translate(var(--offset), var(--offset));
+    transition: background-color 0.9s ease;
+  }
+
+  .spot-print {
+    position: relative;
+    display: block;
+    width: 100%;
+    aspect-ratio: 1;
+    padding: 12px;
+    border: none;
+    border-radius: 8px;
+    background: var(--text-color);
+    box-shadow: 10px 10px 0 var(--edge-color);
+    cursor: zoom-in;
+    rotate: -2deg;
+  }
+
+  .spot-print img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border-radius: 3px;
+    object-fit: cover;
+  }
+
+  .spot-caption {
+    position: relative;
+    margin-top: calc(var(--offset) + 1rem);
+    text-align: right;
+    font-family: var(--font-accent);
+    letter-spacing: 0.02em;
+    opacity: 0.6;
+  }
+
+  .spot-print:focus-visible {
+    outline: 3px solid var(--accent-color);
+    outline-offset: 4px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .spot-block {
+      transition: none;
+    }
+  }
+</style>

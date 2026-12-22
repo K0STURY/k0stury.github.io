@@ -1,0 +1,51 @@
+---
+// The top of a page that isn't the home page, in its style: a scene painted from a piece behind
+// the page's title, cut off on the same slant. Reaches up to the top of the page: set --above to the
+// space the page leaves there.
+import getAllArt from "@api/art";
+import { getArtImages } from "src/helpers/art-images";
+import { getArtColorInfo } from "src/helpers/art-color";
+import PaintedScene from "./painted-scene.astro";
+
+interface Props {
+  art: number; // the piece it's painted from, by id
+}
+const { art: id } = Astro.props;
+const art = (await getAllArt()).find((a) => a.id === id);
+if (!art) throw new Error(`There's no piece ${id} to paint the top of ${Astro.url.pathname} from`);
+const { full } = await getArtImages(art.default);
+const color = (await getArtColorInfo([id])).get(id)!.accent;
+---
+
+<header class="page-stage">
+  <PaintedScene src={full} color={color} slim />
+  <slot />
+</header>
+
+<style>
+  .page-stage {
+    position: relative;
+    isolation: isolate;
+    margin-bottom: 3rem;
+    padding-bottom: calc(4.4vw + 3rem);
+  }
+
+  .page-stage > :global(.scene) {
+    inset: calc(var(--above) * -1) calc(50% - 50vw) 0;
+  }
+
+  /* 100vw counts the scrollbar in */
+  :global(main:has(.page-stage)) {
+    overflow-x: clip;
+  }
+
+  /* The page's name in the home page's big lettering */
+  .page-stage :global(h1) {
+    margin: 0;
+    font-family: var(--font-accent);
+    font-size: clamp(2.6rem, 6.5vw, 4.6rem);
+    font-weight: 400;
+    letter-spacing: -0.01em;
+    line-height: 1;
+  }
+</style>

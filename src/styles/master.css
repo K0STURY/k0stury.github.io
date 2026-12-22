@@ -103,8 +103,8 @@ body::after {
   animation: gelatine 0.375s infinite;
 }
 
-/* Page changes: the whole view turns over at once (the nav is its own still layer, see
-   navigation-bar.astro). Going on, the page slides off the desk and the next one drops in
+/* Page changes: the whole view turns over at once (the menu bar and tab bar are their own
+   still layers). Going on, the page slides off the desk and the next one drops in
    from above with the stickers' bounce; going back, the other way round.
    Astro turns these off for anyone who prefers reduced motion. */
 ::view-transition-old(root),

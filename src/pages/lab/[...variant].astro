@@ -1,0 +1,79 @@
+---
+// Landing experiments, /lab: a few takes on the home page to flip through, built from the real
+// art. Dev only, like the playground: nothing here is built for the live site.
+import "@styles/master.css";
+import "@fontsource/luckiest-guy";
+import "lenis/dist/lenis.css";
+import { ViewTransitions } from "astro:transitions";
+import BaseLayout from "@layouts/base-layout.astro";
+import MetaTags from "@layouts/meta-tags.astro";
+import Lightbox from "@components/lightbox.svelte";
+import HeroSpotlight from "@components/hero-spotlight.astro";
+import { LAB_VARIANTS, getLabData } from "@components/lab/lab-data";
+import AppHome from "@components/app-home.astro";
+import LabIndex from "@components/lab/lab-index.astro";
+import LabSwitch from "@components/lab/lab-switch.astro";
+import Shelf from "@components/lab/shelf.astro";
+import Dither from "@components/lab/dither.astro";
+
+export function getStaticPaths() {
+  if (!import.meta.env.DEV) return [];
+  return [undefined, ...LAB_VARIANTS.map((v) => v.slug)].map((variant) => ({ params: { variant } }));
+}
+
+const { variant } = Astro.params;
+const { pieces, images } = await getLabData();
+const name = LAB_VARIANTS.find((v) => v.slug === variant)?.name;
+const page = { title: `${name ? `${name} · ` : ""}Lab · Kostur`, description: "Landing experiments.", path: "lab" };
+---
+
+{
+  variant === "app" ? (
+    // The home page before it was painted (the site's own bars are there, so no switcher)
+    <BaseLayout page={page} footer={false}>
+      <AppHome pieces={pieces} />
+      <Lightbox images={images} client:load />
+    </BaseLayout>
+  ) : variant === "site-shelf" ? (
+    // Inside the real site: its nav, footer and mascot around the spotlight hero and the shelves
+    <BaseLayout page={page}>
+      <HeroSpotlight slot="banner" />
+      <Shelf pieces={pieces} desk sidebar={false} />
+      <LabSwitch current={variant} />
+      <Lightbox images={images} client:load />
+    </BaseLayout>
+  ) : (
+    <html lang="en">
+      <head>
+        <MetaTags page={page} />
+        {/* shortcut: fonts straight from Google while experimenting; install the chosen one with @fontsource */}
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Martian+Mono:wght@400;700&display=swap" />
+        {/* So astro:page-load fires for the spotlight; lab links all reload the page */}
+        <ViewTransitions />
+        <script is:inline>{`document.documentElement.dataset.theme = localStorage.getItem("theme") ?? "default";`}</script>
+      </head>
+      <body>
+        {variant === "shelf" && <Shelf pieces={pieces} />}
+        {variant === "shelf-spot" && <Shelf pieces={pieces} spotlight />}
+        {variant === "shelf-desk" && <Shelf pieces={pieces} spotlight desk />}
+        {variant === "shelf-blocks" && <Shelf pieces={pieces} spotlight desk blocks />}
+        {variant === "dither" && <Dither pieces={pieces} />}
+        {!variant && <LabIndex />}
+        <LabSwitch current={variant} />
+        <Lightbox images={images} client:load />
+      </body>
+    </html>
+  )
+}
+
+<script>
+  // Anything carrying a piece's id opens it in the viewer
+  document.addEventListener("click", (e) => {
+    const el = (e.target as Element).closest<HTMLElement>("[data-art]");
+    if (!el) return;
+    e.preventDefault();
+    document.dispatchEvent(new CustomEvent("lightbox:open", { detail: { id: Number(el.dataset.art), filter: "all", source: el } }));
+  });
+</script>

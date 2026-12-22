@@ -1,0 +1,75 @@
+---
+import { LAB_VARIANTS } from "./lab-data";
+---
+
+<main class="labindex">
+  <h1>Lab</h1>
+  <p class="lead">Takes on the landing page, built from the real art. Pick one to flip through, or use the switcher at the bottom.</p>
+  <ul>
+    {
+      LAB_VARIANTS.map((v) => (
+        <li>
+          <a href={`/lab/${v.slug}`} data-astro-reload>
+            <strong>{v.name}</strong>
+            <span>{v.about}</span>
+          </a>
+        </li>
+      ))
+    }
+  </ul>
+</main>
+
+<style>
+  .labindex {
+    max-width: 640px;
+    margin: 0 auto;
+    padding: 96px 24px 140px;
+  }
+
+  h1 {
+    margin: 0;
+    font-family: var(--font-accent);
+    font-size: 4rem;
+    font-weight: 400;
+  }
+
+  .lead {
+    margin: 12px 0 40px;
+    color: #a8a3ad;
+    line-height: 1.55;
+  }
+
+  ul {
+    display: grid;
+    gap: 14px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  a {
+    display: grid;
+    gap: 6px;
+    padding: 18px 20px;
+    border-radius: 8px;
+    background: var(--text-color);
+    color: var(--primary-color);
+    box-shadow: 5px 5px 0 var(--edge-color);
+    text-decoration: none;
+  }
+
+  a:hover,
+  a:focus-visible {
+    background: var(--accent-color);
+  }
+
+  strong {
+    font-family: var(--font-accent);
+    font-size: 1.4rem;
+    font-weight: 400;
+  }
+
+  span {
+    line-height: 1.45;
+  }
+</style>

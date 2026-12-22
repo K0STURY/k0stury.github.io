@@ -6,13 +6,14 @@ import icon from "astro-icon";
 import remarkCodeSlips from "./src/plugins/remark-code-slips.mjs";
 import rehypeArtSections from "./src/plugins/rehype-art-sections.mjs";
 import rehypeCaptions from "./src/plugins/rehype-captions.mjs";
+import slimBuild from "./src/plugins/slim-build.mjs";
 
 // https://astro.build/config
 export default defineConfig({
   site: "https://k0stur.dev",
   // Its invisible hover area sat over the workshop's controls at the bottom of the screen
   devToolbar: { enabled: false },
-  integrations: [tailwind(), svelte(), icon()],
+  integrations: [tailwind(), svelte(), icon(), slimBuild()],
   image: {
     // Stock sharp, plus an on-disk cache so the dev server encodes each image only once
     service: { entrypoint: "./src/services/cached-sharp.ts" },

@@ -1,0 +1,58 @@
+/* The pieces every page's controls are made of: dark frosted capsules, cream when picked */
+body {
+  font-family: var(--ui-font);
+}
+
+.capsule {
+  border: 1px solid rgb(244 240 232 / 0.07);
+  border-radius: 999px;
+  background: var(--capsule);
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.4);
+  backdrop-filter: blur(22px) saturate(1.8);
+  -webkit-backdrop-filter: blur(22px) saturate(1.8);
+}
+
+.pill-button {
+  display: inline-block;
+  padding: 10px 20px;
+  border: none;
+  border-radius: 999px;
+  background: var(--text-color);
+  color: var(--primary-color);
+  font: inherit;
+  font-size: 0.97rem;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.pill-button:hover {
+  transform: scale(1.04);
+}
+
+.pill-button--quiet {
+  background: rgb(244 240 232 / 0.1);
+  color: var(--text-color);
+}
+
+.pill-button:focus-visible {
+  outline: 3px solid var(--accent-color);
+  outline-offset: 2px;
+}
+
+/* A frosted panel, for anything bigger than a button */
+.glass-panel {
+  border: 1px solid rgb(244 240 232 / 0.08);
+  border-radius: 22px;
+  background: rgb(33 30 39 / 0.86);
+  box-shadow: 0 14px 40px rgb(0 0 0 / 0.38);
+  backdrop-filter: blur(22px) saturate(1.6);
+  -webkit-backdrop-filter: blur(22px) saturate(1.6);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pill-button {
+    transition: none;
+  }
+}

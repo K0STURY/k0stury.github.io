@@ -1,6 +1,7 @@
 import type { Artwork } from "@api/art";
 import { getArtImages } from "./art-images";
 import { getArtPanel } from "./art-panel";
+import { getArtColorInfo } from "./art-color";
 
 // What the lightbox (src/components/lightbox.svelte) needs for each piece it can show.
 // Thumbnail for the tile + capped full-res webp for the lightbox.
@@ -8,6 +9,7 @@ import { getArtPanel } from "./art-panel";
 export async function getLightboxImages(arts: Artwork[]) {
   // Pieces in a redraw pair (either half): the then & now view lines these up
   const paired = new Set(arts.flatMap((art) => (art.redrawOf == null ? [] : [art.id, art.redrawOf])));
+  const colors = await getArtColorInfo(arts.map((art) => art.id));
 
   return Promise.all(
     arts.map(async (art) => {
@@ -34,6 +36,7 @@ export async function getLightboxImages(arts: Artwork[]) {
         panel,
         wips,
         vector: art.vector ?? undefined,
+        accent: colors.get(art.id)?.accent, // the block behind the print, as on the home page's tiles
       };
     }),
   );

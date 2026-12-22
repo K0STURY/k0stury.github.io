@@ -5,6 +5,9 @@ import { quirkShapes } from "src/helpers/quirks";
 // Every piece is a folder in src/assets/showcase, named by its ID:
 //   HERO.png          the finished piece (a folder without one is skipped)
 //   VECTOR.svg        its vector: Draw out in the viewer, and exact palette colours (optional)
+//   CUTOUT.png        the character alone, transparent around it: steps out of its frame when its tile
+//                     is hovered, and out of its panel when it leads one of the home page's manga
+//                     pages, see src/data/breaks.ts (optional)
 //   1.png, 2.png...   work-in-progress shots, oldest first, shown in Details (optional)
 // `npm run sync:artwork` files a loose export (123-name.png) into its folder as HERO.png.
 const heroFiles = import.meta.glob<{ default: ImageMetadata }>("../assets/showcase/*/HERO.png");

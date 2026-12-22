@@ -1,10 +1,10 @@
 ---
 # The page at /process. Write in plain Markdown: `##` starts a section (it gets the
-# accent tape underneath), `###` a part within it.
+# cut of accent colour underneath), `###` a part within it.
 # Images: put them in the process/ folder next to this file and link them like
 # ![What it shows](./process/my-screenshot.png)
-# Several images on one line become stickers beside that section's text (three of them
-# make a loose triangle). Wrap one in a link to the piece and clicking it opens the piece
+# Two or three images on one line become a manga page beside that section's text, on a
+# band of the first one's colour. An image described as an "app icon" is shown as one. Wrap one in a link to the piece and clicking it opens the piece
 # in the viewer right here: [![What it shows](./process/piece-57.png)](/art/57)
 # A line that's only *italic*, right under the images, is their caption.
 title: How I make art
@@ -94,7 +94,7 @@ Whenever I feel like I've levelled up my skills, I end up drawing her, so lined 
 
 I love redrawing my older pieces. It lets me compare my skills and creativity with my old self, instead of comparing myself to others.
 
-Open one of these and hit **Then & now** to slide between it and the original. In the [gallery](/#gallery-scene), redraws carry a little *redraw* stamp.
+Open one of these and hit **Then & now** to slide between it and the original. In the [gallery](/#library), redraws carry a little *redraw* stamp.
 
 [![Red Gaze: a pale, white-haired girl with red horns, on black](./process/piece-176.png)](/art/176) [![Red Devil: a horned red demon head](./process/piece-174.png)](/art/174) [![Bunny Cop Remaster: a bunny-eared cop striking a pose](./process/piece-162.png)](/art/162)
 
@@ -104,6 +104,6 @@ Open one of these and hit **Then & now** to slide between it and the original. I
 
 I pull from a lot of places: anime, manga, webtoons, and other artists. A few whose work I love:
 
-- **X:** [@Daikei_625](https://x.com/Daikei_625), [@MRN0093](https://x.com/MRN0093), [@dijor98](https://x.com/dijor98), [@GomeyTheAndroid](https://x.com/GomeyTheAndroid), [@Rhenisobsolete](https://x.com/Rhenisobsolete)
-- **ArtStation:** [leicai](https://www.artstation.com/leicai), [sevenseven](https://www.artstation.com/sevenseven), [jieke007](https://www.artstation.com/jieke007)
+- **X:** [@Daikei_625](https://x.com/Daikei_625) [@MRN0093](https://x.com/MRN0093) [@dijor98](https://x.com/dijor98) [@GomeyTheAndroid](https://x.com/GomeyTheAndroid) [@Rhenisobsolete](https://x.com/Rhenisobsolete)
+- **ArtStation:** [leicai](https://www.artstation.com/leicai) [sevenseven](https://www.artstation.com/sevenseven) [jieke007](https://www.artstation.com/jieke007)
 - **Instagram:** [@guywhodoesart](https://www.instagram.com/guywhodoesart)

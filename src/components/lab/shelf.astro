@@ -1,0 +1,715 @@
+---
+// Lab variant "Shelf" (after heytibo.com): a slim fixed sidebar with the scrambling name, a line
+// about the art, the sections of this page (lit up as you scroll) and the rest of the site; the art
+// beside it as paper prints, newest first and biggest. Scrolls like the old site (smooth, with the
+// amber progress bar) and the Apple way: section headers stay up in frosted glass, prints rise into
+// place as they scroll in.
+// `spotlight` puts the spotlight (spotlight-print.astro) in New's big spot; `desk` dresses it in the
+// site's own look (Luckiest Guy headings, pinned and tilted prints, paper toys); `sidebar={false}`
+// leaves the sidebar out, for sitting under the site's own nav and hero; `blocks` sets every print
+// on a flat block of its own boldest colour, like the spotlight (see piece-tile.astro).
+import type { LabPiece } from "./lab-data";
+import { links } from "./lab-data";
+import { Image } from "astro:assets";
+import Avatar from "@assets/logo/avatar.png";
+import SpotlightPrint from "@components/spotlight-print.astro";
+import PieceTile from "@components/piece-tile.astro";
+
+const {
+  pieces,
+  spotlight = false,
+  desk = false,
+  sidebar = true,
+  blocks = false,
+} = Astro.props as { pieces: LabPiece[]; spotlight?: boolean; desk?: boolean; sidebar?: boolean; blocks?: boolean };
+
+// Desk prints get pins, unless they sit on blocks
+const pin = desk && !blocks;
+
+const newest = pieces.slice(0, spotlight ? 4 : 5); // the spotlight takes the big spot
+const Main = sidebar ? "main" : "div"; // under the site's own layout there's a <main> already
+const allHighlights = pieces.filter((p) => p.highlight);
+const highlights = allHighlights.filter((p) => !newest.includes(p)).slice(0, 8); // not the ones already under New
+// The biggest group after Characters gets a shelf of its own (fan art, for now)
+const counts = new Map<string, number>();
+pieces.forEach((p) => p.tags.forEach((tag) => tag !== "Characters" && counts.set(tag, (counts.get(tag) ?? 0) + 1)));
+const [group, groupCount] = [...counts].sort((a, b) => b[1] - a[1])[0] ?? ["Characters", pieces.length];
+const groupPieces = pieces.filter((p) => p.tags.includes(group)).slice(0, 6);
+
+// The gallery's filters: Highlights, then every category that doesn't hold everything (a
+// category every piece is in would filter nothing), then All
+const categories = [...new Set(pieces.flatMap((p) => p.tags))].filter((tag) => pieces.some((p) => !p.tags.includes(tag))).sort();
+const filters = ["Highlights", ...categories, "All"];
+
+// The sections, for the sidebar's "On this page"
+const sections = [
+  { id: "new", label: "New" },
+  { id: "highlights", label: "Highlights" },
+  { id: "group", label: group },
+  { id: "gallery", label: "Gallery" },
+  { id: "toys", label: "Toys" },
+];
+
+// Dates come as "4 OCT 2026"; shown as "4 Oct 2026"
+const niceDate = (date: string) => date.toLowerCase().replace(/\b[a-z]/g, (c) => c.toUpperCase());
+---
+
+<div class:list={["shelf", desk && "shelf--desk", !sidebar && "shelf--bare", blocks && "shelf--blocks"]}>
+  {sidebar && <div class="progress" aria-hidden="true" />}
+
+  {
+    sidebar && (
+      <aside class="side">
+        <div>
+          <a href="/" class="name" id="shelf-name" aria-label="Kostur, home">
+            Kos<span class="text-accent">tur.</span>
+          </a>
+          <p class="intro">Flat, hard-edged character art. Witches, demons and Quil, my horned OC.</p>
+
+          <nav class="side-nav side-nav--page" aria-label="On this page">
+            <p class="side-label">On this page</p>
+            <ul>
+              {sections.map((s) => (
+                <li>
+                  <a href={`#${s.id}`} data-spy={s.id}>
+                    {s.label}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </nav>
+
+          <nav class="side-nav" aria-label="Site">
+            <p class="side-label">Site</p>
+            <ul>
+              <li><a href="/board">Board</a></li>
+              <li><a href="/100-days">100 days</a></li>
+              <li><a href="/process">How I draw</a></li>
+              <li><a href="/workshop">Workshop</a></li>
+            </ul>
+          </nav>
+        </div>
+
+        <ul class="elsewhere">
+          <li><a href={links.discord} target="_blank" rel="noopener noreferrer">Discord</a></li>
+          <li><a href={links.itch} target="_blank" rel="noopener noreferrer">Itch.io</a></li>
+        </ul>
+      </aside>
+    )
+  }
+
+  <Main class="main" id={sidebar ? undefined : "gallery-scene"}>
+    <section id="new">
+      <header class="head"><h2>New</h2><a class="see-all" href="#gallery" data-filter="All">See all {pieces.length}</a></header>
+      <div class="bento">
+        {spotlight && <SpotlightPrint class="shelf-spot" skip={newest.map((p) => p.id)} />}
+        {
+          newest.map((p, i) => {
+            const feature = i === 0 && !spotlight;
+            return (
+              <PieceTile piece={p} feature={feature} eager={i === 0} pin={pin} block={blocks} date={feature && p.date ? niceDate(p.date) : undefined} />
+            );
+          })
+        }
+      </div>
+    </section>
+
+    <section id="highlights">
+      <header class="head"><h2>Highlights</h2><a class="see-all" href="#gallery" data-filter="Highlights">See all {allHighlights.length}</a></header>
+      <div class="row row--4">
+        {highlights.map((p) => <PieceTile piece={p} pin={pin} block={blocks} />)}
+      </div>
+    </section>
+
+    <section id="group">
+      <header class="head"><h2>{group}</h2><a class="see-all" href="#gallery" data-filter={group}>See all {groupCount}</a></header>
+      <div class="row row--6">
+        {groupPieces.map((p) => <PieceTile piece={p} bare pin={pin} block={blocks} />)}
+      </div>
+    </section>
+
+    <section id="gallery">
+      <header class="head head--gallery">
+        <h2>Gallery</h2>
+        <span class="aside" data-gallery-count aria-live="polite">{pieces.length} pieces</span>
+        <div class="tabs" role="group" aria-label="Show in the gallery">
+          <span class="tabs-pill" aria-hidden="true"></span>
+          {
+            filters.map((f) => (
+              <button type="button" data-gallery-filter={f} aria-pressed={f === "All" ? "true" : "false"}>
+                {f}
+              </button>
+            ))
+          }
+        </div>
+      </header>
+      <div class="grid" data-gallery-grid>
+        {
+          pieces.map((p, i) => (
+            <PieceTile piece={p} pin={pin} block={blocks} index={i} tags={[...p.tags, ...(p.highlight ? ["Highlights"] : [])]} />
+          ))
+        }
+      </div>
+      <div class="grid-more" data-gallery-more aria-hidden="true"></div>
+    </section>
+
+    <section id="toys">
+      <header class="head"><h2>Toys</h2><span class="aside">Things to play with on this site</span></header>
+      <div class="toys">
+        <a class="toy" href="/workshop"><Image src={Avatar} alt="" width={64} />Make your own Chibi Quil</a>
+        <a class="toy" href="/board"><img src={pieces[0].thumb} alt="" />The board: every piece at once</a>
+        <a class="toy" href="/mascot"><Image src={Avatar} alt="" width={64} />Wake Quil up</a>
+      </div>
+    </section>
+
+    {sidebar && <footer class="foot">made with astro &amp; too much redbull</footer>}
+  </Main>
+</div>
+
+<script>
+  import { smoothScrollTo } from "../../scripts/smooth-scroll"; // also starts Lenis, as on the rest of the site
+  import { scrambleTitle } from "../../scripts/scramble";
+  import { setUpGallery } from "../../scripts/gallery-filter";
+
+  document.addEventListener("astro:page-load", () => {
+    const name = document.getElementById("shelf-name");
+    if (name) scrambleTitle(name);
+
+    // The gallery; "See all" on a shelf goes down to it with that shelf's filter picked
+    const galleryRoot = document.getElementById("gallery");
+    if (galleryRoot) {
+      const gallery = setUpGallery(galleryRoot);
+      document.querySelectorAll<HTMLAnchorElement>("[data-filter]").forEach((link) =>
+        link.addEventListener("click", (e) => {
+          e.preventDefault();
+          gallery.setFilter(link.dataset.filter!);
+          smoothScrollTo(galleryRoot);
+        }),
+      );
+    }
+
+    // On this page: glide to a section, and light up whichever one is being read
+    const links = [...document.querySelectorAll<HTMLAnchorElement>("[data-spy]")];
+    if (!links.length) return;
+    const light = (id: string) =>
+      links.forEach((link) => (link.dataset.spy === id ? link.setAttribute("aria-current", "location") : link.removeAttribute("aria-current")));
+    links.forEach((link) =>
+      link.addEventListener("click", (e) => {
+        const target = document.getElementById(link.dataset.spy!);
+        if (!target) return;
+        e.preventDefault();
+        light(target.id);
+        smoothScrollTo(target);
+      }),
+    );
+    const spy = new IntersectionObserver(
+      (entries) => entries.forEach((entry) => entry.isIntersecting && !atBottom() && light(entry.target.id)),
+      { rootMargin: "-30% 0px -65% 0px" }, // a thin line a third of the way down the screen
+    );
+    links.forEach((link) => {
+      const target = document.getElementById(link.dataset.spy!);
+      if (target) spy.observe(target);
+    });
+    // The last section can't scroll up to that line, so at the very bottom it's the one being read
+    const atBottom = () => innerHeight + scrollY >= document.documentElement.scrollHeight - 4;
+    const lastId = links.at(-1)!.dataset.spy!;
+    window.removeEventListener("scroll", (window as any).__shelfBottom);
+    (window as any).__shelfBottom = () => atBottom() && light(lastId);
+    window.addEventListener("scroll", (window as any).__shelfBottom, { passive: true });
+  });
+</script>
+
+<style>
+  .shelf {
+    --muted: #a9a4ae;
+    --side: 230px;
+
+    display: grid;
+    grid-template-columns: var(--side) minmax(0, 1fr);
+    gap: 56px;
+    max-width: 1300px;
+    margin: 0 auto;
+    padding: 0 40px;
+    /* The interface in the system font: SF on Apple devices. Luckiest Guy stays for the name and headings. */
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+    color: var(--text-color);
+  }
+
+  /* The old site's amber progress bar, driven by the scroll itself */
+  .progress {
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 30;
+    width: 100%;
+    height: 3px;
+    background: var(--accent-color);
+    transform-origin: left;
+    transform: scaleX(0);
+  }
+
+  @supports (animation-timeline: scroll()) {
+    .progress {
+      animation: progress linear both;
+      animation-timeline: scroll(root);
+    }
+  }
+
+  @keyframes progress {
+    to {
+      transform: scaleX(1);
+    }
+  }
+
+  /* The sidebar */
+  .side {
+    position: sticky;
+    top: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    height: 100svh;
+    padding: 48px 0 84px;
+  }
+
+  .name {
+    position: relative;
+    display: inline-block;
+    font-family: var(--font-accent);
+    font-size: 2.3rem;
+    letter-spacing: -0.02em;
+    line-height: 1;
+    color: var(--text-color);
+    text-decoration: none;
+  }
+
+  /* The scramble keeps replacing these letters: presses have to land on the link itself */
+  .name :global(*) {
+    pointer-events: none;
+  }
+
+  .name:global(.glitching) {
+    animation: glitch-jitter 0.1s steps(2) infinite;
+  }
+
+  @keyframes glitch-jitter {
+    0% { transform: translate(0); }
+    25% { transform: translate(-1px, 1px); }
+    50% { transform: translate(1px, -1px); }
+    75% { transform: translate(-1px, -1px); }
+    100% { transform: translate(1px, 1px); }
+  }
+
+  .intro {
+    margin: 14px 0 34px;
+    font-size: 0.95rem;
+    line-height: 1.45;
+    color: var(--muted);
+  }
+
+  .side-nav + .side-nav {
+    margin-top: 26px;
+  }
+
+  .side-label {
+    margin: 0 0 6px 10px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: #78737f;
+  }
+
+  .side-nav ul,
+  .elsewhere {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  /* Rows with a rounded highlight, like an Apple sidebar */
+  .side-nav a {
+    display: block;
+    padding: 6px 10px;
+    border-radius: 9px;
+    font-size: 0.97rem;
+    font-weight: 500;
+    color: var(--text-color);
+    text-decoration: none;
+    transition:
+      background-color 0.2s ease,
+      color 0.2s ease;
+  }
+
+  .side-nav a:hover {
+    background: rgb(244 240 232 / 0.07);
+  }
+
+  .side-nav a[aria-current] {
+    background: rgb(244 240 232 / 0.11);
+    color: var(--accent-color);
+  }
+
+  .elsewhere {
+    display: flex;
+    gap: 18px;
+    padding-left: 10px;
+  }
+
+  .elsewhere a {
+    font-size: 0.92rem;
+    color: var(--muted);
+    text-decoration: none;
+  }
+
+  .elsewhere a:hover,
+  .elsewhere a:focus-visible {
+    color: var(--text-color);
+  }
+
+  /* The content */
+  .main {
+    display: flex;
+    flex-direction: column;
+    gap: 84px;
+    padding: 34px 0 150px;
+  }
+
+  section {
+    scroll-margin-top: 12px;
+  }
+
+  /* Each section's header stays up in frosted glass while you scroll through it */
+  .head {
+    position: sticky;
+    top: 0;
+    z-index: 4;
+    display: flex;
+    align-items: baseline;
+    gap: 14px;
+    margin: 0 -14px 18px;
+    padding: 12px 14px;
+    border-radius: 0 0 14px 14px;
+    background: color-mix(in srgb, var(--primary-color) 72%, transparent);
+    backdrop-filter: blur(18px) saturate(1.6);
+    -webkit-backdrop-filter: blur(18px) saturate(1.6);
+  }
+
+  .head h2 {
+    margin: 0;
+    font-size: 1.4rem;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+
+  .see-all {
+    color: var(--accent-color);
+    font-size: 0.95rem;
+    font-weight: 500;
+    text-decoration: none;
+  }
+
+  .see-all:hover,
+  .see-all:focus-visible {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  .aside {
+    color: var(--muted);
+    font-size: 0.95rem;
+  }
+
+  .bento {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 16px;
+  }
+
+  /* The spotlight as New's big tile, its colour block pulled in so it clears the prints beside it */
+  .shelf :global(.shelf-spot) {
+    --offset: 3%;
+
+    grid-column: span 2;
+    grid-row: span 2;
+  }
+
+  .row {
+    display: grid;
+    gap: 16px;
+  }
+
+  .row--4 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .row--6 {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+
+  .toys {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  .toy {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 6px 18px 6px 6px;
+    border: 1px solid #36323d;
+    border-radius: 999px;
+    background: var(--panel-color);
+    color: var(--text-color);
+    font-weight: 500;
+    text-decoration: none;
+  }
+
+  .toy:hover,
+  .toy:focus-visible {
+    border-color: var(--accent-color);
+  }
+
+  .toy img {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    object-fit: cover;
+  }
+
+  .foot {
+    color: var(--muted);
+    font-size: 0.9rem;
+  }
+
+  /* The gallery: its header carries the filters, so they stay to hand while you scroll it */
+  .head--gallery {
+    flex-wrap: wrap;
+    align-items: center;
+    row-gap: 10px;
+  }
+
+  /* An Apple segmented control: the picked filter sits on a pill that slides between them */
+  .tabs {
+    position: relative;
+    display: flex;
+    gap: 2px;
+    max-width: 100%;
+    margin-left: auto;
+    padding: 3px;
+    overflow-x: auto;
+    border-radius: 11px;
+    background: rgb(244 240 232 / 0.08);
+    scrollbar-width: none;
+  }
+
+  .tabs::-webkit-scrollbar {
+    display: none;
+  }
+
+  .tabs-pill {
+    position: absolute;
+    top: 3px;
+    bottom: 3px;
+    left: 3px;
+    width: 0;
+    border-radius: 8px;
+    background: var(--text-color);
+    box-shadow: 0 1px 4px rgb(0 0 0 / 0.35);
+    transition:
+      transform 0.35s cubic-bezier(0.3, 1.25, 0.4, 1),
+      width 0.35s cubic-bezier(0.3, 1.25, 0.4, 1);
+  }
+
+  .tabs button {
+    position: relative;
+    z-index: 1;
+    flex-shrink: 0;
+    padding: 6px 14px;
+    border: none;
+    border-radius: 8px;
+    background: none;
+    color: var(--muted);
+    font: inherit;
+    font-size: 0.9rem;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: color 0.2s ease;
+  }
+
+  .tabs button:hover {
+    color: var(--text-color);
+  }
+
+  .tabs button[aria-pressed="true"] {
+    color: var(--primary-color);
+  }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 16px;
+  }
+
+  .shelf--blocks .grid {
+    gap: 34px 28px;
+  }
+
+  .grid-more {
+    height: 1px;
+  }
+
+  /* Prints rise into place as they scroll in: tied to the scroll itself, like Apple's pages */
+  @supports (animation-timeline: view()) {
+    @media (prefers-reduced-motion: no-preference) {
+      .shelf :global(.tile),
+      .shelf :global(.shelf-spot) {
+        animation: rise linear both;
+        animation-timeline: view();
+        animation-range: entry 0% entry 75%;
+      }
+    }
+  }
+
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(48px) scale(0.94);
+    }
+  }
+
+  /* Without the sidebar: just the shelves, under the site's own nav (so the headers stick below it) */
+  .shelf--bare {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 1100px; /* the same proportions as beside a sidebar, so the big print fits a screen */
+  }
+
+  .shelf--bare .head {
+    top: 76px;
+  }
+
+  /* Desk: the site's own look. Luckiest Guy headings, prints pinned up a little crooked, toys as
+     paper labels. */
+  .shelf--desk .head h2 {
+    font-family: var(--font-accent);
+    font-size: 1.9rem;
+    font-weight: 400;
+    letter-spacing: 0.02em;
+  }
+
+  .shelf--desk .toy {
+    border: none;
+    border-radius: 6px;
+    background: var(--text-color);
+    color: var(--primary-color);
+    box-shadow: 4px 4px 0 var(--edge-color);
+    font-family: var(--font-accent);
+    font-weight: 400;
+    letter-spacing: 0.02em;
+    transform: rotate(-1.5deg);
+  }
+
+  .shelf--desk .toy:nth-child(even) {
+    transform: rotate(1.5deg);
+  }
+
+  .shelf--desk .toy:hover,
+  .shelf--desk .toy:focus-visible {
+    background: var(--accent-color);
+  }
+
+  /* Blocks: room around each print for its block, and the spotlight's block set off to match */
+  .shelf--blocks .bento,
+  .shelf--blocks .row {
+    gap: 34px 28px;
+  }
+
+  .shelf--blocks :global(.shelf-spot) {
+    --offset: 6%;
+  }
+
+  .shelf :focus-visible {
+    outline: 3px solid var(--accent-color);
+    outline-offset: 3px;
+  }
+
+  @media (max-width: 900px) {
+    .shelf {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 0;
+      padding: 0 20px;
+    }
+
+    .side {
+      position: static;
+      height: auto;
+      gap: 20px;
+      padding: 32px 0 0;
+    }
+
+    /* The sticky headers already say where you are */
+    .side-nav--page {
+      display: none;
+    }
+
+    .side-nav + .side-nav {
+      margin-top: 0;
+    }
+
+    .side-nav ul {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      margin-left: -10px;
+    }
+
+    .side-label {
+      display: none;
+    }
+
+    .elsewhere {
+      padding-left: 0;
+    }
+
+    /* Full width here: a smaller set-off keeps the block inside the screen's margin */
+    .shelf--blocks :global(.shelf-spot) {
+      --offset: 3%;
+    }
+
+    .row--6,
+    .grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    /* The filters get a line of their own, and scroll sideways if they need to */
+    .tabs {
+      margin-left: 0;
+    }
+  }
+
+  @media (min-width: 901px) and (max-width: 1180px) {
+    .grid {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+
+  @media (max-width: 520px) {
+    .bento,
+    .row--4,
+    .grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .side-nav a,
+    .tabs-pill,
+    .tabs button {
+      transition: none;
+    }
+
+    .name:global(.glitching) {
+      animation: none;
+    }
+  }
+</style>

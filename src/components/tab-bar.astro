@@ -1,0 +1,92 @@
+---
+// The site's main places, in a capsule floating at the bottom of every page, like iOS's tab bar.
+const path = Astro.url.pathname.replace(/(\/index)?(\.html)?\/?$/, "") || "/";
+const tabs = [
+  { label: "Art", href: "/" },
+  { label: "Board", href: "/board" },
+  { label: "100 days", href: "/100-days" },
+  { label: "Workshop", href: "/workshop" },
+  { label: "Quil", href: "/mascot" },
+];
+---
+
+<nav class="tabbar capsule" aria-label="Site" transition:name="tab-bar" transition:animate="none">
+  {
+    tabs.map((tab) => (
+      <a href={tab.href} aria-current={tab.href === path ? "page" : undefined} data-astro-prefetch>
+        {tab.label}
+      </a>
+    ))
+  }
+</nav>
+
+<script>
+  import { smoothScrollTo } from "../scripts/smooth-scroll";
+
+  // The tab you're on takes you back to the top, as tapping it does in iOS
+  document.addEventListener("astro:page-load", () =>
+    document.querySelector(".tabbar [aria-current]")?.addEventListener("click", (e) => {
+      e.preventDefault();
+      smoothScrollTo(0);
+    }),
+  );
+</script>
+
+<style>
+  /* The tab bar: the capsule floating at the bottom, like iOS's */
+  .tabbar {
+    position: fixed;
+    bottom: 20px;
+    left: 50%;
+    z-index: 40;
+    display: flex;
+    gap: 2px;
+    padding: 4px;
+    transform: translateX(-50%);
+  }
+
+  .tabbar a {
+    padding: 6px 13px;
+    border-radius: 999px;
+    color: var(--muted);
+    font-size: 0.85rem;
+    font-weight: 600;
+    text-decoration: none;
+    white-space: nowrap;
+    transition:
+      background-color 0.2s ease,
+      color 0.2s ease;
+  }
+
+  .tabbar a:hover {
+    color: var(--text-color);
+  }
+
+  .tabbar a[aria-current="page"] {
+    background: var(--text-color);
+    color: var(--primary-color);
+  }
+
+  .tabbar a:focus-visible {
+    outline: 3px solid var(--accent-color);
+    outline-offset: 2px;
+  }
+
+  @media (max-width: 560px) {
+    .tabbar {
+      max-width: calc(100% - 24px);
+      gap: 0;
+    }
+
+    .tabbar a {
+      padding: 8px 11px;
+      font-size: 0.85rem;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .tabbar a {
+      transition: none;
+    }
+  }
+</style>

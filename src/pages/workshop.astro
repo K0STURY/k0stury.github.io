@@ -2,6 +2,7 @@
 // The workshop: for now, the Chibi Quil maker. Drop a new file in a part's folder under
 // src/assets/chibi and it becomes a choice here (see src/helpers/chibi.ts).
 import BaseLayout from "@layouts/base-layout.astro";
+import PageStage from "@components/page-stage.astro";
 import { CANVAS, getChibiParts } from "src/helpers/chibi";
 
 const parts = await getChibiParts();
@@ -85,10 +86,9 @@ const data = { canvas: CANVAS, parts, optional: OPTIONAL, startsOff: STARTS_OFF,
   tagline="mind the glue."
 >
   <article class="shop" id="chibi-maker" data-maker={JSON.stringify(data)}>
-    <header class="shop-head">
-      <a href="/" class="shop-back" data-astro-prefetch>The gallery</a>
-      <h1 class="shop-title">The workshop</h1>
-    </header>
+    <PageStage art={160}>
+      <h1>The workshop</h1>
+    </PageStage>
 
     <div class="shop-bench">
       <div class="shop-stage">
@@ -128,7 +128,7 @@ const data = { canvas: CANVAS, parts, optional: OPTIONAL, startsOff: STARTS_OFF,
               DROPDOWNS.map((dropdown) => (
                 <div class="shop-select" data-select={dropdown.id} data-value={dropdown.value}>
                   <span class="shop-select-label" id={`select-${dropdown.id}`}>{dropdown.label}</span>
-                  <button type="button" class="shop-select-button" aria-haspopup="listbox" aria-expanded="false" aria-labelledby={`select-${dropdown.id}`}>
+                  <button type="button" class="shop-select-button capsule" aria-haspopup="listbox" aria-expanded="false" aria-labelledby={`select-${dropdown.id}`}>
                     <span class="shop-select-value">{dropdown.options.find((o) => o.value === dropdown.value)?.label}</span>
                   </button>
                   <ul class="shop-select-list" role="listbox" aria-labelledby={`select-${dropdown.id}`} tabindex="-1" hidden>
@@ -151,7 +151,7 @@ const data = { canvas: CANVAS, parts, optional: OPTIONAL, startsOff: STARTS_OFF,
         </div>
       </div>
 
-      <aside class="shop-note shop-note--parts">
+      <aside class="shop-note shop-note--parts glass-panel">
         <!-- Scrolls by itself if it runs long, so the character never leaves the screen -->
         <div class="shop-scroll" data-lenis-prevent>
           <h2 class="shop-heading">Parts</h2>
@@ -207,7 +207,7 @@ const data = { canvas: CANVAS, parts, optional: OPTIONAL, startsOff: STARTS_OFF,
         </div>
       </aside>
 
-      <aside class="shop-note shop-note--colors">
+      <aside class="shop-note shop-note--colors glass-panel">
         <div class="shop-scroll" data-lenis-prevent>
           <h2 class="shop-heading">Colours</h2>
 
@@ -986,7 +986,9 @@ const data = { canvas: CANVAS, parts, optional: OPTIONAL, startsOff: STARTS_OFF,
   /* Fills the screen exactly: the character in the middle, tools either side, no page scrolling */
   .shop {
     --head: 3.5rem;
-    --actions: 7.9rem;
+    --above: 3.4rem;
+    --below: 5.6rem; /* clear of the tab bar */
+    --actions: 8rem;
 
     display: flex;
     flex-direction: column;
@@ -996,52 +998,27 @@ const data = { canvas: CANVAS, parts, optional: OPTIONAL, startsOff: STARTS_OFF,
     height: 100dvh;
     min-height: 560px;
     margin: 0 auto;
-    padding: 5.25rem 1.5rem 1.5rem;
+    padding: var(--above) 1.5rem 1.25rem;
   }
 
-  .shop-head {
+  /* One row here, to leave the screen to the bench; the scene's slant runs on behind it */
+  .shop > :global(.page-stage) {
     display: flex;
     flex-shrink: 0;
     align-items: center;
     gap: 1.25rem;
     height: var(--head);
+    margin: 0;
+    padding: 0;
   }
 
-  .shop-back {
-    display: inline-block;
-    padding: 0.35rem 0.85rem 0.2rem;
-    border-radius: 4px;
-    background: var(--text-color);
-    color: var(--primary-color);
-    box-shadow: 3px 3px 0 var(--edge-color);
-    font-family: var(--font-accent);
-    letter-spacing: 0.02em;
-    text-decoration: none;
-    transform: rotate(-2deg);
-    transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+  .shop > :global(.page-stage > .scene) {
+    bottom: calc(-4.4vw - 2.5rem);
   }
 
-  .shop-back::before {
-    content: "‹ ";
-  }
-
-  .shop-back:hover,
-  .shop-back:focus-visible {
-    transform: rotate(0deg) scale(1.06);
-  }
-
-  .shop-title {
-    width: fit-content;
-    padding: 0.5rem 1rem 0.35rem;
-    border-radius: 6px;
-    background: var(--accent-color);
-    color: var(--primary-color);
-    box-shadow: 4px 4px 0 var(--edge-color);
-    font-family: var(--font-accent);
-    font-size: 1.7rem;
-    font-weight: 400;
-    line-height: 1;
-    transform: rotate(-1.5deg);
+  .shop > :global(.page-stage > h1) {
+    margin: 0.35rem 0 0;
+    font-size: clamp(1.7rem, 4vw, 2.6rem);
   }
 
   .shop-bench {
@@ -1059,9 +1036,10 @@ const data = { canvas: CANVAS, parts, optional: OPTIONAL, startsOff: STARTS_OFF,
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 1.1rem;
+    gap: 1.4rem;
     min-width: 0;
     min-height: 0;
+    padding-bottom: calc(var(--below) - 1.25rem);
   }
 
   .shop-note--parts {
@@ -1075,17 +1053,16 @@ const data = { canvas: CANVAS, parts, optional: OPTIONAL, startsOff: STARTS_OFF,
   .shop-card {
     --idle: 2.6s;
 
+    position: relative; /* over the scene's slant */
     container-type: inline-size;
     display: grid;
     /* As big as fits: the width available, or the height left after the header and buttons */
-    width: min(100%, calc(100dvh - 5.25rem - 1.5rem - var(--head) - var(--actions) - 3.1rem));
+    width: min(100%, calc(100dvh - var(--above) - var(--below) - var(--head) - var(--actions) - 2.9rem));
     flex-shrink: 0;
     overflow: hidden;
-    border: 8px solid var(--text-color);
-    border-radius: 2rem;
+    border: 2px solid #111; /* ruled in ink, like the gallery's prints */
     background: var(--text-color);
-    box-shadow: 8px 8px 0 var(--edge-color);
-    transform: rotate(-1.5deg);
+    box-shadow: 10px 10px 0 #7b4bd6;
     transition: none; /* no theme fade: the background follows its colour picker instantly */
   }
 
@@ -1214,45 +1191,22 @@ const data = { canvas: CANVAS, parts, optional: OPTIONAL, startsOff: STARTS_OFF,
   }
 
   .shop-note {
-    position: relative;
     min-height: 0;
-    border-radius: 6px;
-    background: var(--text-color);
-    color: var(--primary-color);
-    box-shadow: 6px 6px 0 var(--edge-color);
+    overflow: hidden;
+    color: var(--text-color);
   }
 
-  .shop-note--parts {
-    transform: rotate(-0.5deg);
-  }
-
-  .shop-note--colors {
-    transform: rotate(0.5deg);
-  }
-
-  /* On its own layer so the panel's tape can overhang the top */
   .shop-scroll {
     height: 100%;
-    padding: 1.5rem 1.25rem 1.25rem;
+    padding: 1.35rem 1.25rem;
     overflow-y: auto;
     overscroll-behavior: contain;
     scrollbar-width: thin;
-  }
-
-  .shop-note::before {
-    content: "";
-    position: absolute;
-    top: -11px;
-    left: 50%;
-    width: 72px;
-    height: 20px;
-    border-radius: 2px;
-    background: color-mix(in srgb, var(--accent-color) 75%, transparent);
-    transform: translateX(-50%) rotate(-3deg);
+    scrollbar-color: rgb(244 240 232 / 0.2) transparent;
   }
 
   .shop-heading {
-    margin-bottom: 1.2rem;
+    margin: 0 0 1.1rem;
     font-family: var(--font-accent);
     font-size: 1.6rem;
     font-weight: 400;
@@ -1261,51 +1215,56 @@ const data = { canvas: CANVAS, parts, optional: OPTIONAL, startsOff: STARTS_OFF,
 
   .shop-colors {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(5.2rem, 1fr));
-    gap: 1rem 0.8rem;
+    grid-template-columns: repeat(auto-fill, minmax(4.6rem, 1fr));
+    gap: 1rem 0.6rem;
   }
 
   .shop-color {
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 0.35rem;
+    gap: 0.45rem;
     padding: 0;
     border: none;
     background: none;
-    color: inherit;
-    font-weight: 700;
-    font-size: 0.9rem;
+    color: var(--muted);
+    font: inherit;
+    font-size: 0.88rem;
+    font-weight: 600;
     cursor: pointer;
   }
 
-  /* A dollop of paint: a little lumpy, and it wobbles when you poke it */
+  .shop-color:hover,
+  .shop-color[aria-expanded="true"] {
+    color: var(--text-color);
+  }
+
   .shop-chip {
     display: block;
-    width: 3.2rem;
-    height: 3.2rem;
-    border: 4px solid var(--primary-color);
-    border-radius: 46% 54% 50% 50% / 52% 46% 54% 48%;
-    box-shadow: 3px 3px 0 color-mix(in srgb, var(--primary-color) 35%, transparent);
-    transition: transform 0.25s cubic-bezier(0.34, 1.8, 0.64, 1);
+    width: 3rem;
+    height: 3rem;
+    border-radius: 50%;
+    box-shadow: inset 0 0 0 1.5px rgb(244 240 232 / 0.28);
+    transition: transform 0.2s ease;
   }
 
-  .shop-color:hover .shop-chip,
-  .shop-color:focus-visible .shop-chip {
-    transform: rotate(-8deg) scale(1.08);
+  .shop-color:hover .shop-chip {
+    transform: scale(1.06);
   }
 
-  .shop-color[aria-expanded="true"] .shop-chip {
-    transform: rotate(6deg) scale(1.18);
+  /* The one being changed, ringed as iOS does it */
+  .shop-color[aria-expanded="true"] .shop-chip,
+  .shop-swatch[aria-pressed="true"] {
+    outline: 2.5px solid var(--text-color);
+    outline-offset: 3px;
   }
 
-  /* The picker: a drawer that slides out of the note */
   .shop-picker {
-    margin-top: 1.2rem;
-    padding: 0.9rem 1rem 1rem;
-    border: 3px dashed color-mix(in srgb, var(--primary-color) 45%, transparent);
-    border-radius: 10px;
-    animation: shop-picker-pop 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
+    margin-top: 1.3rem;
+    padding: 1rem;
+    border-radius: 16px;
+    background: rgb(244 240 232 / 0.07);
+    animation: shop-pop 0.25s ease-out;
   }
 
   .shop-picker[hidden],
@@ -1313,69 +1272,63 @@ const data = { canvas: CANVAS, parts, optional: OPTIONAL, startsOff: STARTS_OFF,
     display: none;
   }
 
-  @keyframes shop-picker-pop {
+  @keyframes shop-pop {
     from {
       opacity: 0;
-      transform: translateY(-10px) scale(0.96) rotate(-1deg);
+      transform: translateY(-8px);
     }
   }
 
   .shop-picker-title {
-    margin-bottom: 0.7rem;
-    font-family: var(--font-accent);
-    font-size: 1.05rem;
-    letter-spacing: 0.02em;
+    margin: 0 0 0.8rem;
+    font-weight: 600;
   }
 
   .shop-swatches {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(1.9rem, 1fr));
-    gap: 0.45rem;
-    margin-bottom: 1rem;
+    grid-template-columns: repeat(auto-fill, minmax(1.8rem, 1fr));
+    gap: 0.6rem;
+    margin-bottom: 1.1rem;
   }
 
   .shop-swatch {
     aspect-ratio: 1;
     padding: 0;
-    border: 3px solid var(--primary-color);
-    border-radius: 45% 55% 52% 48% / 55% 45% 55% 45%;
+    border: none;
+    border-radius: 50%;
+    box-shadow: inset 0 0 0 1.5px rgb(244 240 232 / 0.28);
     cursor: pointer;
-    transition: transform 0.2s cubic-bezier(0.34, 1.8, 0.64, 1);
+    transition: transform 0.2s ease;
   }
 
-  .shop-swatch:nth-child(even) {
-    border-radius: 55% 45% 46% 54% / 46% 54% 48% 52%;
-  }
-
-  .shop-swatch:hover,
-  .shop-swatch:focus-visible {
-    transform: rotate(10deg) scale(1.2);
-  }
-
-  .shop-swatch[aria-pressed="true"] {
-    box-shadow: 0 0 0 3px var(--text-color), 0 0 0 6px var(--accent-color);
-    transform: scale(1.1);
+  .shop-swatch:hover {
+    transform: scale(1.12);
   }
 
   .shop-slider {
     display: grid;
-    grid-template-columns: 4.6rem minmax(0, 1fr);
+    grid-template-columns: 5rem minmax(0, 1fr);
     align-items: center;
-    gap: 0.5rem;
-    margin-top: 0.55rem;
-    font-weight: 700;
-    font-size: 0.85rem;
+    gap: 0.6rem;
+    margin-top: 0.7rem;
+    font-size: 0.86rem;
+    font-weight: 500;
   }
 
   .shop-slider input {
     width: 100%;
-    height: 1rem;
+    height: 6px;
     margin: 0;
-    border: 2px solid var(--primary-color);
     border-radius: 999px;
+    background: rgb(244 240 232 / 0.18);
     appearance: none;
     -webkit-appearance: none;
     cursor: pointer;
+  }
+
+  /* The colour sliders are thicker, so their colours can be read */
+  .shop-picker .shop-slider input {
+    height: 14px;
   }
 
   #picker-hue {
@@ -1391,162 +1344,144 @@ const data = { canvas: CANVAS, parts, optional: OPTIONAL, startsOff: STARTS_OFF,
   }
 
   .shop-slider input::-webkit-slider-thumb {
-    width: 1.5rem;
-    height: 1.5rem;
-    border: 3px solid var(--primary-color);
-    border-radius: 45% 55% 52% 48% / 55% 45% 55% 45%;
-    background: var(--text-color);
-    box-shadow: 2px 2px 0 color-mix(in srgb, var(--primary-color) 40%, transparent);
+    width: 22px;
+    height: 22px;
+    border: none;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 1px 5px rgb(0 0 0 / 0.5);
     appearance: none;
     -webkit-appearance: none;
   }
 
   .shop-slider input::-moz-range-thumb {
-    width: 1.1rem;
-    height: 1.1rem;
-    border: 3px solid var(--primary-color);
-    border-radius: 45% 55% 52% 48% / 55% 45% 55% 45%;
-    background: var(--text-color);
-    box-shadow: 2px 2px 0 color-mix(in srgb, var(--primary-color) 40%, transparent);
+    width: 22px;
+    height: 22px;
+    border: none;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 1px 5px rgb(0 0 0 / 0.5);
   }
 
   .shop-picker-foot {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.6rem;
-    margin-top: 0.9rem;
+    gap: 0.5rem;
+    margin-top: 1.1rem;
   }
 
   .shop-hex {
-    width: 6.2rem;
-    padding: 0.3rem 0.5rem 0.2rem;
-    border: 3px solid var(--primary-color);
-    border-radius: 6px;
+    width: 5.6rem;
+    padding: 7px 12px;
+    border: 1px solid rgb(244 240 232 / 0.16);
+    border-radius: 999px;
     background: transparent;
-    color: var(--primary-color);
-    font-family: var(--font-accent);
-    letter-spacing: 0.04em;
+    color: var(--text-color);
+    font: inherit;
+    font-size: 0.86rem;
     text-transform: uppercase;
   }
 
   .shop-picker-foot .shop-btn {
-    padding: 0.3rem 0.65rem 0.2rem;
-    font-size: 0.9rem;
+    padding: 7px 13px;
+    font-size: 0.86rem;
   }
 
+  /* The parts: rows with a stepper, as in iOS's settings */
   .shop-parts {
     display: flex;
     flex-direction: column;
-    gap: 0.6rem;
-    margin-top: 1.5rem;
   }
 
   .shop-part {
     display: flex;
     align-items: center;
     gap: 0.6rem;
+    padding: 7px 0;
+  }
+
+  .shop-part + .shop-part {
+    border-top: 1px solid rgb(244 240 232 / 0.07);
   }
 
   .shop-part-name {
     flex: 1;
     min-width: 0;
-    font-family: var(--font-accent);
-    font-size: 1rem;
-    line-height: 1.1;
-    letter-spacing: 0.02em;
-    text-transform: capitalize;
+    font-size: 0.95rem;
+    font-weight: 500;
+    line-height: 1.2;
+  }
+
+  .shop-part-name::first-letter,
+  .shop-advanced-title::first-letter {
+    text-transform: uppercase;
+  }
+
+  .shop-part-name,
+  .shop-advanced-title {
+    display: block;
   }
 
   .shop-stepper {
     display: flex;
     flex-shrink: 0;
     align-items: center;
-    gap: 0.4rem;
+    border-radius: 999px;
+    background: rgb(244 240 232 / 0.09);
   }
 
-  /* The value: a small sticker slapped between the arrows, with a part that's off left as a dashed outline */
   .shop-choice {
-    width: 3.4rem;
-    padding: 0.3rem 0 0.15rem;
-    border: 2px solid var(--primary-color);
-    border-radius: 4px;
-    background: var(--accent-color);
-    box-shadow: 2px 2px 0 var(--primary-color);
-    font-family: var(--font-accent);
-    font-size: 0.9rem;
-    line-height: 1;
+    width: 3.3rem;
+    font-size: 0.86rem;
+    font-weight: 600;
     font-variant-numeric: tabular-nums;
     text-align: center;
-    transform: rotate(-2deg);
-  }
-
-  .shop-part:nth-child(even) .shop-choice {
-    transform: rotate(2deg);
   }
 
   .shop-choice[data-off] {
-    border-style: dashed;
-    background: transparent;
-    box-shadow: none;
-    opacity: 0.6;
+    color: var(--muted);
   }
 
-  /* The arrows: dollops of paint like the colour chips, each leaning its own way */
   .shop-step {
     display: grid;
     place-items: center;
-    width: 2.1rem;
-    height: 2.1rem;
+    width: 34px;
+    height: 34px;
     padding: 0;
     border: none;
-    border-radius: 46% 54% 50% 50% / 52% 46% 54% 48%;
-    background: var(--primary-color);
+    border-radius: 50%;
+    background: none;
     color: var(--text-color);
-    box-shadow: 2px 3px 0 color-mix(in srgb, var(--primary-color) 35%, transparent);
     cursor: pointer;
-    transform: rotate(-6deg);
     transition:
-      transform 0.2s cubic-bezier(0.34, 1.8, 0.64, 1),
-      background-color 0.12s ease,
-      color 0.12s ease;
+      background-color 0.15s ease,
+      color 0.15s ease;
   }
 
-  .shop-step[data-by="1"] {
-    border-radius: 54% 46% 48% 52% / 46% 54% 48% 52%;
-    transform: rotate(6deg);
-  }
-
-  .shop-step:hover,
-  .shop-step:focus-visible {
-    background: var(--accent-color);
+  .shop-step:hover {
+    background: var(--text-color);
     color: var(--primary-color);
-    transform: translateX(-2px) rotate(-12deg) scale(1.15);
-  }
-
-  .shop-step[data-by="1"]:hover,
-  .shop-step[data-by="1"]:focus-visible {
-    transform: translateX(2px) rotate(12deg) scale(1.15);
   }
 
   .shop-advanced {
-    margin-top: 1.5rem;
+    margin-top: 1.1rem;
+    padding-top: 1rem;
+    border-top: 1px solid rgb(244 240 232 / 0.07);
   }
 
   .shop-advanced summary {
     width: fit-content;
-    font-family: var(--font-accent);
-    letter-spacing: 0.02em;
+    border-radius: 6px;
+    font-weight: 600;
     cursor: pointer;
   }
 
   .shop-advanced-title {
-    margin: 1rem 0 0.2rem;
-    font-size: 0.8rem;
-    font-weight: 700;
-    letter-spacing: 0.05em;
-    opacity: 0.6;
-    text-transform: uppercase;
+    margin: 1.1rem 0 0.2rem;
+    color: var(--muted);
+    font-size: 0.82rem;
+    font-weight: 600;
   }
 
   .shop-color[hidden],
@@ -1555,20 +1490,12 @@ const data = { canvas: CANVAS, parts, optional: OPTIONAL, startsOff: STARTS_OFF,
     display: none;
   }
 
-  .shop-advanced input {
-    background: color-mix(in srgb, var(--primary-color) 18%, transparent);
-  }
-
   .shop-actions {
     display: flex;
     flex-shrink: 0;
     flex-wrap: wrap;
     justify-content: center;
-    gap: 0.7rem;
-  }
-
-  .shop-actions .shop-btn {
-    background: var(--text-color);
+    gap: 0.6rem;
   }
 
   .shop-export {
@@ -1577,70 +1504,61 @@ const data = { canvas: CANVAS, parts, optional: OPTIONAL, startsOff: STARTS_OFF,
     flex-wrap: wrap;
     align-items: center;
     justify-content: center;
-    gap: 0.5rem 1.1rem;
+    gap: 0.5rem 1.2rem;
+    margin-top: 0.3rem;
   }
 
   .shop-select {
     position: relative;
     display: flex;
     align-items: center;
-    gap: 0.4rem;
-    color: var(--text-color);
-    font-weight: 700;
+    gap: 0.5rem;
     font-size: 0.9rem;
+  }
+
+  .shop-select-label {
+    color: var(--muted);
   }
 
   .shop-select-button {
     display: flex;
     align-items: center;
-    gap: 0.4rem;
-    padding: 0.2rem 0.55rem 0.1rem;
-    border: none;
-    border-radius: 4px;
-    background: var(--text-color);
-    color: var(--primary-color);
-    box-shadow: 2px 2px 0 var(--edge-color);
-    font-family: var(--font-accent);
-    font-size: 0.9rem;
+    gap: 0.5rem;
+    padding: 6px 13px;
+    box-shadow: none;
+    color: var(--text-color);
+    font: inherit;
+    font-weight: 600;
     cursor: pointer;
-    transition: transform 0.2s cubic-bezier(0.34, 1.8, 0.64, 1);
   }
 
   .shop-select-button::after {
     content: "";
-    width: 0;
-    height: 0;
-    margin-top: -2px;
-    border-top: 5px solid currentColor;
-    border-inline: 4px solid transparent;
+    width: 7px;
+    height: 7px;
+    border: solid currentColor;
+    border-width: 0 2px 2px 0;
+    transform: translateY(-2px) rotate(45deg);
   }
 
   .shop-select-button:hover,
   .shop-select-button[aria-expanded="true"] {
-    transform: rotate(-2deg) scale(1.05);
+    border-color: rgb(244 240 232 / 0.3);
   }
 
-  .shop-select-button::after {
-    transition: transform 0.25s cubic-bezier(0.34, 1.8, 0.64, 1);
-  }
-
-  .shop-select-button[aria-expanded="true"]::after {
-    transform: rotate(180deg);
-  }
-
-  /* Opens upwards: the row sits at the bottom of the screen */
+  /* Opens upwards: the row sits at the bottom of the screen. Looks like the menu bar's menus. */
   .shop-select-list {
     position: absolute;
     right: 0;
     bottom: calc(100% + 0.4rem);
     z-index: 20;
-    min-width: 6rem;
+    min-width: 7rem;
     margin: 0;
-    padding: 0.3rem;
-    border-radius: 6px;
-    background: var(--text-color);
-    color: var(--primary-color);
-    box-shadow: 4px 4px 0 var(--edge-color);
+    padding: 6px;
+    border: 1px solid rgb(244 240 232 / 0.12);
+    border-radius: 12px;
+    background: rgb(33 30 39 / 0.96);
+    box-shadow: 0 16px 44px rgb(0 0 0 / 0.5);
     list-style: none;
     outline: none;
   }
@@ -1650,35 +1568,30 @@ const data = { canvas: CANVAS, parts, optional: OPTIONAL, startsOff: STARTS_OFF,
   }
 
   .shop-select-option {
-    padding: 0.25rem 0.55rem 0.15rem;
-    border-radius: 4px;
-    font-family: var(--font-accent);
-    font-size: 0.9rem;
+    padding: 6px 11px;
+    border-radius: 7px;
     white-space: nowrap;
     cursor: pointer;
   }
 
   .shop-select-option[aria-selected="true"] {
-    background: color-mix(in srgb, var(--accent-color) 45%, transparent);
+    font-weight: 700;
   }
 
   .shop-select-option.is-active {
-    background: var(--accent-color);
+    background: var(--text-color);
+    color: var(--primary-color);
   }
 
   .shop-toggle {
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
-    justify-content: center;
-    gap: 0.25rem 0.5rem;
-    color: var(--text-color);
-    font-weight: 700;
+    gap: 0.6rem;
     font-size: 0.9rem;
     cursor: pointer;
   }
 
-  /* The real checkbox stays for keyboards and screen readers, under a paper box */
+  /* The real checkbox stays for keyboards and screen readers, under an iOS switch */
   .shop-toggle input {
     position: absolute;
     opacity: 0;
@@ -1686,20 +1599,32 @@ const data = { canvas: CANVAS, parts, optional: OPTIONAL, startsOff: STARTS_OFF,
   }
 
   .shop-toggle-box {
-    width: 1.2rem;
-    height: 1.2rem;
-    border: 3px solid var(--text-color);
-    border-radius: 45% 55% 52% 48% / 55% 45% 55% 45%;
-    transition: transform 0.2s cubic-bezier(0.34, 1.8, 0.64, 1), background-color 0.15s ease;
+    flex-shrink: 0;
+    width: 40px;
+    height: 24px;
+    padding: 2px;
+    border-radius: 999px;
+    background: rgb(244 240 232 / 0.2);
+    transition: background-color 0.2s ease;
   }
 
-  .shop-toggle:hover .shop-toggle-box {
-    transform: rotate(-8deg) scale(1.12);
+  .shop-toggle-box::before {
+    content: "";
+    display: block;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 1px 3px rgb(0 0 0 / 0.4);
+    transition: transform 0.2s ease;
   }
 
   .shop-toggle input:checked + .shop-toggle-box {
     background: var(--accent-color);
-    transform: rotate(6deg) scale(1.12);
+  }
+
+  .shop-toggle input:checked + .shop-toggle-box::before {
+    transform: translateX(16px);
   }
 
   .shop-toggle input:focus-visible + .shop-toggle-box {
@@ -1711,216 +1636,93 @@ const data = { canvas: CANVAS, parts, optional: OPTIONAL, startsOff: STARTS_OFF,
   .shop-toggle-note {
     visibility: hidden;
     flex-basis: 100%;
-    margin: -0.3rem 0 0;
-    color: var(--text-color);
-    font-weight: 600;
-    font-size: 0.78rem;
+    margin: -0.2rem 0 0;
+    color: var(--muted);
+    font-size: 0.8rem;
     text-align: center;
-    opacity: 0.7;
   }
 
   .shop-export:has(#chibi-transparent:checked) ~ .shop-toggle-note {
     visibility: visible;
   }
 
-  .shop-actions .shop-btn--main {
-    background: var(--accent-color);
-  }
-
   .shop-btn {
-    padding: 0.5rem 0.9rem 0.35rem;
-    border: 3px solid var(--primary-color);
-    border-radius: 6px;
-    background: transparent;
-    color: var(--primary-color);
-    font-family: var(--font-accent);
-    letter-spacing: 0.02em;
+    padding: 9px 17px;
+    border: none;
+    border-radius: 999px;
+    background: rgb(244 240 232 / 0.11);
+    color: var(--text-color);
+    font: inherit;
+    font-size: 0.93rem;
+    font-weight: 600;
+    white-space: nowrap;
     cursor: pointer;
-    transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+    transition:
+      background-color 0.2s ease,
+      transform 0.15s ease;
   }
 
-  .shop-btn:hover,
-  .shop-btn:focus-visible {
-    transform: rotate(-1.5deg) scale(1.06);
-  }
-
-  .shop-btn:disabled {
-    opacity: 0.45;
-    cursor: default;
-    transform: none;
+  .shop-btn:hover {
+    background: rgb(244 240 232 / 0.2);
   }
 
   .shop-btn--main {
-    border-color: var(--accent-color);
-    background: var(--accent-color);
-    box-shadow: 3px 3px 0 color-mix(in srgb, var(--primary-color) 35%, transparent);
+    background: var(--text-color);
+    color: var(--primary-color);
+  }
+
+  .shop-btn--main:hover {
+    background: #fff;
+  }
+
+  .shop-btn:disabled {
+    opacity: 0.4;
+    cursor: default;
   }
 
   .shop-select-button:focus-visible,
-  .shop-back:focus-visible,
   .shop-btn:focus-visible,
   .shop-step:focus-visible,
   .shop-color:focus-visible,
   .shop-swatch:focus-visible,
+  .shop-advanced summary:focus-visible,
   .shop-slider input:focus-visible,
   .shop-hex:focus-visible {
     outline: 3px solid var(--accent-color);
     outline-offset: 3px;
   }
 
-  /* Everything gets slapped onto the desk when the page opens, and answers back when pressed.
-     Only ever from above: anything pushed past the bottom or the side would flash a scrollbar. */
   @media (prefers-reduced-motion: no-preference) {
-    .shop-back,
-    .shop-title {
-      animation: shop-slap 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
-    }
-
-    .shop-title {
-      animation-delay: 0.08s;
-    }
-
-    .shop-card {
-      animation: shop-card-in 0.55s cubic-bezier(0.34, 1.56, 0.64, 1) 0.1s backwards;
-    }
-
-    .shop-note {
-      animation: shop-drop 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) 0.18s backwards;
-    }
-
-    .shop-note--colors {
-      animation-delay: 0.28s;
-    }
-
-    .shop-actions {
-      animation: shop-rise 0.35s ease-out 0.4s backwards;
-    }
-
-    /* These also play whenever a part comes back on, so they can't wait long */
-    .shop-part,
-    .shop-color {
-      animation: shop-chip-in 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
-    }
-
-    .shop-part:nth-child(2),
-    .shop-color:nth-child(2) { animation-delay: 0.04s; }
-    .shop-part:nth-child(3),
-    .shop-color:nth-child(3) { animation-delay: 0.08s; }
-    .shop-part:nth-child(4),
-    .shop-color:nth-child(4) { animation-delay: 0.12s; }
-    .shop-part:nth-child(n + 5),
-    .shop-color:nth-child(n + 5) { animation-delay: 0.16s; }
-
     .shop-advanced[open] > :not(summary) {
-      animation: shop-picker-pop 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
+      animation: shop-pop 0.25s ease-out;
     }
-
-    /* The list opens upwards, so it grows out of its button, and folds back when it closes */
-    .shop-select-list {
-      transform-origin: 100% 100%;
-      animation: shop-select-pop 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
-      transition: opacity 0.12s ease, transform 0.12s ease, display 0.12s allow-discrete;
-    }
-
-    .shop-select-list[hidden] {
-      opacity: 0;
-      transform: translateY(6px) scale(0.9);
-      pointer-events: none;
-    }
-
-    .shop-select-option {
-      animation: shop-chip-in 0.25s cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
-    }
-
-    .shop-select-option:nth-child(2) { animation-delay: 0.03s; }
-    .shop-select-option:nth-child(3) { animation-delay: 0.06s; }
-    .shop-select-option:nth-child(4) { animation-delay: 0.09s; }
 
     .shop-btn:active,
-    .shop-select-button:active,
-    .shop-back:active {
-      transform: scale(0.93);
-      transition-duration: 0.06s;
-    }
-
     .shop-step:active,
-    .shop-step[data-by="1"]:active {
-      transform: scale(0.82);
-      transition-duration: 0.06s;
-    }
-
     .shop-color:active .shop-chip,
     .shop-swatch:active {
-      transform: scale(0.85);
-      transition-duration: 0.06s;
-    }
-  }
-
-  @keyframes shop-slap {
-    from {
-      opacity: 0;
-      transform: translateY(-22px) rotate(-5deg) scale(1.06);
-    }
-  }
-
-  /* The panels are tall, so even a small tilt swings their corners a long way */
-  @keyframes shop-drop {
-    from {
-      opacity: 0;
-      transform: translateY(-22px) rotate(-1deg);
-    }
-  }
-
-  @keyframes shop-card-in {
-    from {
-      opacity: 0;
-      transform: rotate(-7deg) scale(0.82);
-    }
-  }
-
-  @keyframes shop-rise {
-    from {
-      opacity: 0;
-      transform: translateY(8px);
-    }
-  }
-
-  @keyframes shop-chip-in {
-    from {
-      opacity: 0;
-      transform: scale(0.7);
-    }
-  }
-
-  @keyframes shop-select-pop {
-    from {
-      opacity: 0;
-      transform: translateY(8px) scale(0.8) rotate(2deg);
+      transform: scale(0.94);
     }
   }
 
   /* Less room between the panels: the buttons shrink a little to stay on one row */
   @media (max-width: 1400px) {
-    .shop {
-      --actions: 6.2rem;
-    }
-
     .shop-actions {
-      gap: 0.45rem;
+      gap: 0.4rem;
     }
 
     .shop-actions .shop-btn {
-      padding: 0.35rem 0.55rem 0.25rem;
-      font-size: 0.85rem;
+      padding: 8px 12px;
+      font-size: 0.86rem;
     }
 
     .shop-export {
-      gap: 0.4rem 0.7rem;
+      gap: 0.4rem 0.8rem;
     }
 
     .shop-select,
     .shop-toggle {
-      font-size: 0.8rem;
+      font-size: 0.82rem;
     }
   }
 
@@ -1929,38 +1731,31 @@ const data = { canvas: CANVAS, parts, optional: OPTIONAL, startsOff: STARTS_OFF,
     .shop {
       height: auto;
       min-height: 0;
-      padding: 5.25rem 1.25rem 2rem;
+      padding: var(--above) 1.25rem 2rem;
+    }
+
+    /* Ends above the pinned character, which has a background of its own */
+    .shop > :global(.page-stage > .scene) {
+      bottom: -0.9rem;
     }
 
     .shop-bench {
       display: flex;
       flex-direction: column;
-      gap: 1.5rem;
+      gap: 1.25rem;
     }
 
     .shop-stage {
       position: sticky;
-      top: 4.4rem;
+      top: var(--menubar);
       z-index: 5;
-      gap: 0.7rem;
-      padding-block: 0.5rem;
+      gap: 1rem;
+      padding-block: 0.8rem;
       background: var(--primary-color);
     }
 
     .shop-card {
       width: min(100%, 36dvh);
-      border-width: 5px;
-      border-radius: 1.2rem;
-    }
-
-    .shop-actions .shop-btn {
-      padding: 0.3rem 0.65rem 0.2rem;
-      font-size: 0.85rem;
-    }
-
-    .shop-note--parts,
-    .shop-note--colors {
-      transform: none;
     }
 
     .shop-scroll {
@@ -1968,10 +1763,16 @@ const data = { canvas: CANVAS, parts, optional: OPTIONAL, startsOff: STARTS_OFF,
       overflow: visible;
     }
 
+    @media (max-width: 560px) {
+      .shop-actions {
+        padding-inline: 2.4rem; /* the two Saves on a row of their own */
+      }
+    }
+
     /* Anything scrolled to, by focus or otherwise, stops below the pinned character */
     .shop-note :is(button, input, summary) {
-      scroll-margin-top: calc(4.4rem + 36dvh + 11rem);
-      scroll-margin-bottom: 1.5rem;
+      scroll-margin-top: calc(var(--menubar) + 36dvh + 11rem);
+      scroll-margin-bottom: 6rem;
     }
   }
 
@@ -1987,12 +1788,10 @@ const data = { canvas: CANVAS, parts, optional: OPTIONAL, startsOff: STARTS_OFF,
       animation: none;
     }
 
-    .shop-back,
     .shop-chip,
     .shop-swatch,
     .shop-toggle-box,
-    .shop-select-button,
-    .shop-select-button::after,
+    .shop-toggle-box::before,
     .shop-step,
     .shop-btn {
       transition: none;

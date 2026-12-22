@@ -1,24 +1,25 @@
 ---
 import "@styles/master.css";
+import "@styles/app.css";
 import "@fontsource/luckiest-guy";
 import "lenis/dist/lenis.css";
 import MetaTags from "@layouts/meta-tags.astro";
-import NavigationBar from "@components/navigation-bar.astro";
+import SiteChrome from "@components/site-chrome.astro";
 import DeskMascot from "@components/desk-mascot.astro";
 import { ViewTransitions } from "astro:transitions";
-import { contacts } from "src/site.config";
 import type { Artwork } from "@api/art";
 import type { PageMeta } from "@layouts/meta-tags.astro";
 
 interface Props {
   piece?: Artwork;
   page?: PageMeta;
-  // The line under "Kostur." in the footer
+  // The line at the top of the footer
   tagline?: string;
+  footer?: boolean;
+  mascot?: boolean; // Chibi Quil, asleep in the bottom right corner
 }
 
-const { piece, page, tagline = "that's all the art… for now." } = Astro.props;
-const discordLink = contacts.find((c) => c.name === "Discord")?.link ?? "#";
+const { piece, page, tagline = "that's all the art… for now.", footer = true, mascot = true } = Astro.props;
 ---
 
 <html lang="en">
@@ -32,39 +33,23 @@ const discordLink = contacts.find((c) => c.name === "Discord")?.link ?? "#";
   </head>
   <body>
     <div id="scroll-progress" style="position:fixed;top:0;left:0;height:3px;width:0%;background:var(--accent-color);z-index:9998;pointer-events:none;transition:width 0.1s linear;"></div>
-    <NavigationBar />
+    <SiteChrome />
     <slot name="banner" />
     <!-- Page changes animate the whole view at once (see "Page changes" in master.css) -->
     <main class="flex flex-col gap-8 relative z-10">
       <slot />
     </main>
+    {footer && (
     <footer class="site-footer relative z-10">
       <div class="footer-sendoff footer-fade">
-        <h2 class="footer-word">Kos<span class="text-accent">tur.</span></h2>
         <p class="footer-tagline">{tagline}</p>
-        <div class="footer-ctas">
-          <a href={discordLink} class="footer-cta footer-cta--solid" target="_blank" rel="noopener noreferrer">Say hi on Discord</a>
-        </div>
       </div>
-
-      <div class="footer-divider"></div>
 
       <div class="flex flex-col items-center gap-4 py-6 text-color">
         <!-- Random message + secret click counter -->
         <p id="footer-msg" class="text-sm footer-fade" style="cursor:default;user-select:none;opacity:0;transform:translateY(12px);transition:opacity 0.6s ease, transform 0.6s ease;"></p>
 
-        <button
-          id="back-to-top"
-          class="footer-fade px-4 py-2 rounded-md bg-primary text-color text-sm
-                 outline outline-2 outline-secondary
-                 hover:bg-secondary hover:outline-primary
-                 hover:animate-gelatine-in-out
-                 transition-all duration-200 ease-in-out
-                 cursor-pointer border-none"
-          style="opacity:0;transform:translateY(12px);transition:opacity 0.6s ease 0.1s, transform 0.6s ease 0.1s;"
-        >
-          Back to top
-        </button>
+        <button id="back-to-top" type="button" class="pill-button pill-button--quiet">Back to top</button>
 
         <!-- Made with credits -->
         <p class="footer-fade" style="font-size:0.7rem;color:rgba(255,255,255,0.25);opacity:0;transform:translateY(12px);transition:opacity 0.6s ease 0.2s, transform 0.6s ease 0.2s;">
@@ -77,23 +62,8 @@ const discordLink = contacts.find((c) => c.name === "Discord")?.link ?? "#";
         </p>
       </div>
     </footer>
-    <DeskMascot />
-    <!-- Floating back-to-top button -->
-    <button
-      id="floating-top"
-      class="fixed bottom-6 right-6 z-50 w-12 h-12 rounded-full
-             flex items-center justify-center
-             border-none cursor-pointer
-             opacity-0 pointer-events-none
-             transition-all duration-300 ease-in-out"
-      style="background-color: var(--accent-color); box-shadow: 0 4px 14px rgba(0,0,0,0.35);"
-      aria-label="Back to top"
-    >
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--primary-color)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
-        <polyline points="18 15 12 9 6 15"></polyline>
-      </svg>
-    </button>
-
+    )}
+    {mascot && <DeskMascot />}
     <script>
       import { smoothScrollTo } from "../scripts/smooth-scroll";
 
@@ -175,10 +145,8 @@ const discordLink = contacts.find((c) => c.name === "Discord")?.link ?? "#";
       if (!(window as any).__layoutInitDone) {
         (window as any).__layoutInitDone = true;
 
-        // Floating back-to-top: show after scrolling past one viewport height
-        const floatingBtn = document.getElementById("floating-top");
-        const progressBar = document.getElementById("scroll-progress");
-        if (floatingBtn) {
+        // The scroll progress along the top
+        {
           let ticking = false;
           window.addEventListener("scroll", () => {
             if (!ticking) {
@@ -189,34 +157,12 @@ const discordLink = contacts.find((c) => c.name === "Discord")?.link ?? "#";
                 if (bar && docHeight > 0) {
                   bar.style.width = `${(scrollTop / docHeight) * 100}%`;
                 }
-                const btn = document.getElementById("floating-top");
-                if (btn) {
-                  if (scrollTop > window.innerHeight) {
-                    btn.style.opacity = "1";
-                    btn.style.pointerEvents = "auto";
-                    btn.style.transform = "translateY(0)";
-                  } else {
-                    btn.style.opacity = "0";
-                    btn.style.pointerEvents = "none";
-                    btn.style.transform = "translateY(12px)";
-                  }
-                }
                 ticking = false;
               });
               ticking = true;
             }
           });
 
-          floatingBtn.addEventListener("click", () => {
-            smoothScrollTo(0);
-          });
-
-          floatingBtn.addEventListener("mouseenter", () => {
-            floatingBtn.style.transform = "translateY(0) scale(1.1)";
-          });
-          floatingBtn.addEventListener("mouseleave", () => {
-            floatingBtn.style.transform = window.scrollY > window.innerHeight ? "translateY(0)" : "translateY(12px)";
-          });
         }
 
         // Animated favicon: pulsing accent glow.
@@ -287,6 +233,7 @@ const discordLink = contacts.find((c) => c.name === "Discord")?.link ?? "#";
         display: flex;
         flex-direction: column;
         align-items: center;
+        padding-bottom: 90px; /* clear of the tab bar */
       }
 
       .footer-sendoff {
@@ -295,60 +242,14 @@ const discordLink = contacts.find((c) => c.name === "Discord")?.link ?? "#";
         align-items: center;
         gap: 1rem;
         text-align: center;
-        padding: 4rem 1.5rem 2.5rem;
-      }
-
-      .footer-word {
-        font-family: var(--font-accent);
-        font-size: clamp(2.25rem, 7vw, 4rem);
-        line-height: 1;
-        transform: rotate(-2deg);
-        text-shadow: 3px 3px 0 var(--edge-color);
+        padding: 5rem 1.5rem 0.5rem;
       }
 
       .footer-tagline {
-        color: rgba(244, 240, 232, 0.5);
-        font-size: 1rem;
-      }
-
-      .footer-ctas {
-        display: flex;
-        flex-wrap: wrap;
-        justify-content: center;
-        gap: 0.75rem;
-        margin-top: 0.5rem;
-      }
-
-      .footer-cta {
-        display: inline-flex;
-        align-items: center;
-        padding: 0.65rem 1.4rem;
-        border-radius: 9999px;
         font-family: var(--font-accent);
-        font-size: 0.95rem;
-        letter-spacing: 0.02em;
-        text-decoration: none;
-        transition: all 0.2s ease;
+        font-size: 1.5rem;
       }
 
-      .footer-cta--solid {
-        background: var(--accent-color);
-        color: var(--primary-color);
-        border: 2px solid var(--accent-color);
-      }
-
-      .footer-cta--solid:hover {
-        animation: gelatine 0.375s ease-in-out;
-        filter: brightness(1.08);
-      }
-
-      .footer-divider {
-        width: 60%;
-        max-width: 400px;
-        height: 1px;
-        background: linear-gradient(90deg, transparent, var(--accent-color), transparent);
-        opacity: 0.4;
-      }
     </style>
   </body>
 </html>

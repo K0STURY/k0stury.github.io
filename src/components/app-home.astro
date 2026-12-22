@@ -1,0 +1,650 @@
+---
+// The home page, as an iOS / Mac app built on one shape, the pill: a large title; the spotlight as
+// the featured piece; and the whole collection under a toolbar of floating capsules (search, filters,
+// count). The menu bar, the tab bar and the Settings sheet come with every page (site-chrome.astro).
+// (The design started in the lab; the earlier home, Shelf + blocks, is still at /lab/shelf-blocks.)
+import type { Piece } from "src/helpers/pieces";
+import PieceTile from "./piece-tile.astro";
+import MangaPage from "./manga-page.astro";
+import WebtoonStrip from "./webtoon-strip.astro";
+import PaintedScene from "./painted-scene.astro";
+import SpotlightPrint from "./spotlight-print.astro";
+import { PANELS } from "src/helpers/manga-layout";
+import { breaks } from "src/data/breaks";
+import { quirkStyle } from "src/helpers/quirks";
+
+// `painted` (the live home page; /lab/app is the plain one before it): the top of the page is a
+// scene painted from the featured piece, now and then the gallery breaks for five pieces laid out
+// as a manga page or a webtoon strip, by turns, and the prints get a thin ink line around the art
+const { pieces, painted = false } = Astro.props as { pieces: Piece[]; painted?: boolean };
+
+// The breaks (src/data/breaks.ts), spread through the gallery: after the first ten tiles, then every
+// fifteen. Both fill whole rows of five.
+const FIRST = 10;
+const EVERY = 15;
+const indexOf = new Map(pieces.map((p, i) => [p.id, i]));
+const inBreaks = new Set(painted ? breaks.flatMap((b) => b.pieces) : []);
+if (painted) {
+  const listed = breaks.flatMap((b) => b.pieces);
+  const wrong = listed.filter((id, i) => !indexOf.has(id) || listed.indexOf(id) !== i);
+  const short = breaks.filter((b) => b.pieces.length !== PANELS).map((b) => b.name);
+  if (wrong.length || short.length) {
+    throw new Error(
+      `src/data/breaks.ts: every set needs ${PANELS} pieces that exist and aren't in another set. ` +
+        [wrong.length && `Check piece ${wrong.join(", ")}`, short.length && `Check the size of ${short.join(", ")}`].filter(Boolean).join(". "),
+    );
+  }
+}
+let tilesBefore = 0;
+const breaksBefore = pieces.map((p) => {
+  if (inBreaks.has(p.id)) return null;
+  const nth = (tilesBefore++ - FIRST) / EVERY;
+  return painted && Number.isInteger(nth) && nth >= 0 && nth < breaks.length ? nth : null;
+});
+const featured = pieces.find((p) => p.highlight) ?? pieces[0];
+
+const highlightCount = pieces.filter((p) => p.highlight).length;
+// The filters: Highlights, every category that doesn't hold everything, Most loved (shown once
+// enough pieces have likes), then All
+const categories = [...new Set(pieces.flatMap((p) => p.tags))].filter((tag) => pieces.some((p) => !p.tags.includes(tag))).sort();
+const filters = ["Highlights", ...categories, "Most loved", "All"];
+
+---
+
+<div class:list={["app shelf--desk shelf--blocks", painted && "app--painted"]} style={quirkStyle}>
+  <div class="app-main" id="top">
+    <div class="stage" data-stage>
+    {painted && <PaintedScene src={featured.full} color={featured.accent} />}
+    <header class="large">
+      <h1 class="large-title" id="app-title">Kos<span class="text-accent">tur.</span></h1>
+      <p class="large-sub">Flat, hard-edged character art. {pieces.length} pieces and counting.</p>
+    </header>
+
+    <section class="featured" data-spotlight-hold aria-labelledby="featured-title">
+      <SpotlightPrint class="featured-spot" caption={false} />
+      <div class="featured-card">
+        <h2 id="featured-title">The ones I'd frame</h2>
+        <p>
+          My {highlightCount} favourite pieces, one at a time. This one is <strong data-featured-name>{featured.title}</strong>,
+          tap the print to open it.
+        </p>
+        <div class="featured-actions">
+          <button type="button" class="pill-button" data-show="Highlights">See all {highlightCount}</button>
+          <a class="pill-button pill-button--quiet" href="/board">Every piece at once</a>
+        </div>
+      </div>
+    </section>
+
+    </div>
+
+    <section class="library" id="library" aria-label="All the art">
+      <div class="toolbar">
+        <label class="search capsule">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="7"></circle>
+            <line x1="20.5" y1="20.5" x2="16" y2="16"></line>
+          </svg>
+          <input type="search" placeholder={`Search ${pieces.length} pieces`} aria-label="Search the pieces by title" data-gallery-search />
+        </label>
+
+        <div class="seg capsule" role="group" aria-label="Show">
+          <span class="tabs-pill" aria-hidden="true"></span>
+          {
+            filters.map((f) => (
+              <button type="button" data-gallery-filter={f} aria-pressed={f === "All" ? "true" : "false"} hidden={f === "Most loved"}>
+                {f}
+              </button>
+            ))
+          }
+        </div>
+
+        <a class="capsule tool" href="/board" aria-label="The board: every piece at once">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="3" width="7" height="9" rx="1.5"></rect>
+            <rect x="14" y="3" width="7" height="5" rx="1.5"></rect>
+            <rect x="14" y="12" width="7" height="9" rx="1.5"></rect>
+            <rect x="3" y="16" width="7" height="5" rx="1.5"></rect>
+          </svg>
+          Board
+        </a>
+
+        <p class="count capsule" data-gallery-count aria-live="polite">{pieces.length} pieces</p>
+      </div>
+
+      <div class="grid" data-gallery-grid>
+        {
+          pieces.map((p, i) => (
+            <>
+              {[breaksBefore[i]].filter((n) => n != null).map((n) => {
+                const { style, backdrop, pieces: ids } = breaks[n!];
+                const indexes = ids.map((id) => indexOf.get(id)!);
+                const set = indexes.map((at) => pieces[at]);
+                const number = breaks.slice(0, n!).filter((b) => b.style === "manga").length;
+                return style === "manga" ? (
+                  <MangaPage pieces={set} indexes={indexes} number={number} backdrop={backdrop} />
+                ) : (
+                  <WebtoonStrip pieces={set} indexes={indexes} />
+                );
+              })}
+              <PieceTile piece={p} block extras index={i} tags={[...p.tags, ...(p.highlight ? ["Highlights"] : [])]} />
+            </>
+          ))
+        }
+      </div>
+
+      <div class="empty" data-gallery-empty hidden>
+        <p>No piece has that in its title.</p>
+        <button type="button" class="pill-button" data-clear-search>Clear the search</button>
+      </div>
+      <div data-gallery-more aria-hidden="true"></div>
+    </section>
+
+    <footer class="foot">
+      <p>made with astro &amp; too much redbull</p>
+      <p>Liking a piece stores a hashed copy of your IP address on Supabase, to keep it to one like per piece.</p>
+    </footer>
+  </div>
+
+</div>
+
+<script>
+  import { setUpGallery } from "../scripts/gallery-filter";
+  import { setUpPanels } from "../scripts/panels";
+  import { scrambleTitle } from "../scripts/scramble";
+  import { smoothScrollTo } from "../scripts/smooth-scroll";
+
+  document.addEventListener("astro:page-load", () => {
+    const app = document.querySelector<HTMLElement>(".app");
+    if (!app) return;
+
+    const title = document.getElementById("app-title")!;
+    scrambleTitle(title);
+
+    const library = document.getElementById("library")!;
+    const gallery = setUpGallery(library);
+    setUpPanels(library);
+
+    // "See all" on the featured card: down to the collection, showing just the highlights
+    const show = (filter: string) => {
+      gallery.setFilter(filter);
+      smoothScrollTo(library, 70);
+    };
+    document.querySelectorAll<HTMLElement>("[data-show]").forEach((button) =>
+      button.addEventListener("click", (e) => {
+        e.preventDefault();
+        show(button.dataset.show!);
+      }),
+    );
+    // From another page's View menu: /?show=Highlights
+    const asked = new URLSearchParams(location.search).get("show");
+    if (asked) {
+      history.replaceState(history.state, "", "/");
+      show(asked);
+    }
+
+    const search = app.querySelector<HTMLInputElement>("[data-gallery-search]")!;
+    app.querySelector("[data-clear-search]")?.addEventListener("click", () => {
+      search.value = "";
+      search.dispatchEvent(new Event("input"));
+      search.focus();
+    });
+
+    // The spotlight's next piece is named beside it, and the scene behind is repainted from it
+    const scene = app.querySelector<HTMLElement>("[data-stage] > .scene");
+    app.querySelector("[data-stage]")!.addEventListener("spotlight:change", async (e) => {
+      const { src, color, title } = (e as CustomEvent).detail;
+      app.querySelector("[data-featured-name]")!.textContent = title;
+      if (!scene) return;
+      scene.style.setProperty("--tone", color);
+      scene.classList.add("is-changing");
+      await new Promise((done) => setTimeout(done, 400));
+      scene.querySelector("img")!.src = src;
+      scene.classList.remove("is-changing");
+    });
+
+  });
+</script>
+
+<style>
+  .app {
+    color: var(--text-color);
+    overflow-x: clip; /* a tilted print's corner would widen the page on a phone */
+  }
+
+  .app-main {
+    width: 100%;
+    max-width: 1240px;
+    margin: 0 auto;
+    padding: 84px 32px 150px;
+  }
+
+  /* Painted: the scene fills the top of the page, edge to edge and up under the menu bar */
+  .app--painted .stage {
+    position: relative;
+    isolation: isolate;
+    margin-bottom: 90px;
+    padding-bottom: 170px;
+  }
+
+  .app--painted .stage > :global(.scene) {
+    inset: -84px calc(50% - 50vw) 0;
+  }
+
+  .app--painted .featured {
+    margin-bottom: 0;
+  }
+
+  .app--painted :is(.large-sub, .featured-card p) {
+    color: rgb(244 240 232 / 0.86);
+  }
+
+  .app--painted .pill-button--quiet {
+    background: rgb(18 16 22 / 0.5);
+  }
+
+  .app--painted .grid {
+    grid-auto-flow: dense; /* tiles after a break fill the row before it */
+  }
+
+  /* The breaks are sheets cut along the same slant as the scene, each edge with a wedge of the
+     piece's full colour (--edge) showing under it, like the scene's rim */
+  .grid :global([data-band]) {
+    --slant: clamp(30px, 4.4vw, 84px);
+
+    position: relative;
+    isolation: isolate;
+    margin-block: 44px 56px;
+  }
+
+  .grid :global([data-band]::before),
+  .grid :global([data-band]::after) {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+  }
+
+  .grid :global([data-band]::before) {
+    background: var(--edge);
+    clip-path: polygon(0 var(--slant), 100% 0, 100% calc(100% - var(--slant)), 0 100%);
+  }
+
+  .grid :global([data-band]::after) {
+    background: var(--sheet);
+    clip-path: polygon(
+      0 calc(var(--slant) + 5px),
+      100% calc(var(--slant) * 0.4),
+      100% calc(100% - var(--slant) - 5px),
+      0 calc(100% - var(--slant) * 0.4)
+    );
+  }
+
+  /* The art on the prints is ruled in ink, like the manga pages' panels. An outline, so it takes
+     no room from the art. */
+  .app--painted .grid :global(.print img),
+  .app--painted .featured :global(.spot-print img) {
+    border-radius: 0;
+    outline: 2px solid #111;
+    outline-offset: -2px;
+  }
+
+  .large {
+    margin-bottom: 40px;
+  }
+
+  .large-title {
+    position: relative;
+    display: inline-block;
+    margin: 0;
+    font-family: var(--font-accent);
+    font-size: clamp(3.4rem, 8vw, 5.6rem);
+    font-weight: 400;
+    letter-spacing: -0.02em;
+    line-height: 1;
+  }
+
+  /* The scramble keeps replacing these letters: presses have to land on the title itself */
+  .large-title :global(*) {
+    pointer-events: none;
+  }
+
+  .large-title:global(.glitching) {
+    animation: glitch-jitter 0.1s steps(2) infinite;
+  }
+
+  @keyframes glitch-jitter {
+    0% { transform: translate(0); }
+    25% { transform: translate(-1px, 1px); }
+    50% { transform: translate(1px, -1px); }
+    75% { transform: translate(-1px, -1px); }
+    100% { transform: translate(1px, 1px); }
+  }
+
+  .large-sub {
+    margin: 10px 0 0;
+    font-size: 1.1rem;
+    color: var(--muted);
+  }
+
+  /* Featured: the spotlight beside a small card about it */
+  .featured {
+    display: grid;
+    grid-template-columns: minmax(0, 440px) minmax(0, 1fr);
+    align-items: center;
+    gap: clamp(32px, 6vw, 80px);
+    margin-bottom: 96px;
+  }
+
+  .featured-card h2 {
+    margin: 0 0 12px;
+    font-family: var(--font-accent);
+    font-size: clamp(2rem, 4vw, 2.8rem);
+    font-weight: 400;
+    line-height: 1.05;
+  }
+
+  .featured-card p {
+    max-width: 34ch;
+    min-height: 4.5em; /* three lines, so a longer title doesn't move the buttons */
+    margin: 0 0 24px;
+    font-size: 1.1rem;
+    line-height: 1.5;
+    color: var(--muted);
+  }
+
+  .featured-card strong {
+    color: var(--text-color);
+  }
+
+  .featured-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  /* The toolbar: pills floating over the art, staying in reach as you scroll */
+  .toolbar {
+    position: sticky;
+    top: 46px;
+    z-index: 20;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 12px;
+    margin-bottom: 62px; /* room for the first row's horns and ears */
+  }
+
+  .search {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: min(280px, 100%);
+    height: 42px;
+    padding: 0 16px;
+    color: var(--muted);
+  }
+
+  .search:focus-within {
+    border-color: rgb(244 240 232 / 0.3);
+  }
+
+  .search input {
+    flex: 1;
+    min-width: 0;
+    border: none;
+    outline: none;
+    background: none;
+    color: var(--text-color);
+    font: inherit;
+    font-size: 0.97rem;
+  }
+
+  /* The capsule itself lights up */
+  .app .search input:focus-visible {
+    outline: none;
+  }
+
+  .search:has(input:focus-visible) {
+    border-color: var(--accent-color);
+  }
+
+  .search input::placeholder {
+    color: var(--muted);
+  }
+
+  /* The segmented control, in the same capsule: the picked filter on a sliding cream pill */
+  .seg {
+    position: relative;
+    display: flex;
+    gap: 2px;
+    max-width: 100%;
+    padding: 5px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .seg::-webkit-scrollbar {
+    display: none;
+  }
+
+  .tabs-pill {
+    position: absolute;
+    top: 5px;
+    bottom: 5px;
+    left: 5px;
+    width: 0;
+    border-radius: 999px;
+    background: var(--text-color);
+    box-shadow: 0 1px 4px rgb(0 0 0 / 0.35);
+    transition:
+      transform 0.35s cubic-bezier(0.3, 1.25, 0.4, 1),
+      width 0.35s cubic-bezier(0.3, 1.25, 0.4, 1);
+  }
+
+  .seg button {
+    position: relative;
+    z-index: 1;
+    flex-shrink: 0;
+    padding: 7px 15px;
+    border: none;
+    border-radius: 999px;
+    background: none;
+    color: var(--muted);
+    font: inherit;
+    font-size: 0.94rem;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: color 0.2s ease;
+  }
+
+  .seg button[hidden] {
+    display: none;
+  }
+
+  .seg button:hover {
+    color: var(--text-color);
+  }
+
+  .seg button[aria-pressed="true"] {
+    color: var(--primary-color);
+  }
+
+  .tool {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 42px;
+    padding: 0 18px 0 15px;
+    color: var(--text-color);
+    font: inherit;
+    font-size: 0.94rem;
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+  }
+
+  .tool:hover {
+    border-color: rgb(244 240 232 / 0.25);
+  }
+
+  /* A capsule too, so it reads over the art when the toolbar is stuck */
+  .count {
+    margin: 0 0 0 auto;
+    padding: 10px 16px;
+    color: var(--muted);
+    font-size: 0.92rem;
+  }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 34px 28px;
+  }
+
+  .empty {
+    display: grid;
+    justify-items: center;
+    gap: 14px;
+    padding: 80px 0;
+    color: var(--muted);
+  }
+
+  .empty[hidden] {
+    display: none;
+  }
+
+  .empty p {
+    margin: 0;
+    font-size: 1.05rem;
+  }
+
+  .foot {
+    display: grid;
+    gap: 6px;
+    margin-top: 90px;
+    color: var(--muted);
+    font-size: 0.85rem;
+    text-align: center;
+  }
+
+  .foot p {
+    margin: 0;
+  }
+
+  .app :focus-visible {
+    outline: 3px solid var(--accent-color);
+    outline-offset: 2px;
+  }
+
+  @media (max-width: 1100px) {
+    .grid {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+
+  @media (max-width: 820px) {
+    .grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .featured {
+      grid-template-columns: minmax(0, 1fr);
+      justify-items: center;
+      text-align: center;
+    }
+
+    .featured :global(.featured-spot) {
+      width: min(100%, 420px);
+    }
+
+    .featured-card p {
+      margin-inline: auto;
+    }
+
+    .featured-actions {
+      justify-content: center;
+    }
+
+    /* One row: the search is a round button that opens over the filters, and the board is in the
+       tab bar already */
+    .count,
+    .tool {
+      display: none;
+    }
+
+    .toolbar {
+      flex-wrap: nowrap;
+    }
+
+    .seg {
+      min-width: 0;
+    }
+
+    .search {
+      flex: 0 0 42px;
+      gap: 0;
+      padding: 0 12px;
+      overflow: hidden;
+      cursor: pointer;
+    }
+
+    .search svg {
+      flex-shrink: 0;
+    }
+
+    .search input {
+      font-size: 16px; /* any smaller and iOS zooms in on it */
+    }
+
+    .search:is(:focus-within, :has(input:not(:placeholder-shown))) {
+      flex: 1 1 130px;
+      gap: 8px;
+      padding: 0 16px;
+    }
+
+    .search:not(:focus-within):has(input:not(:placeholder-shown)) {
+      flex: 0 0 150px;
+    }
+
+    .toolbar:has(.search:focus-within) .seg {
+      display: none;
+    }
+  }
+
+  @media (max-width: 560px) {
+    .app-main {
+      padding: 64px 18px 130px;
+    }
+
+    .app--painted .stage {
+      margin-bottom: 60px;
+      padding-bottom: 130px;
+    }
+
+    .app--painted .stage > :global(.scene) {
+      top: -64px;
+    }
+
+    .grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 26px 20px;
+    }
+
+    /* Full width here: a smaller set-off keeps the block inside the screen's margin */
+    .featured :global(.featured-spot) {
+      --offset: 4%;
+    }
+
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .tabs-pill,
+    .seg button {
+      transition: none;
+    }
+
+    .large-title:global(.glitching) {
+      animation: none;
+    }
+  }
+</style>

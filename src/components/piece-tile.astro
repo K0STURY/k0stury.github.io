@@ -1,0 +1,386 @@
+---
+// One piece as a paper print, for the home page's collection and the lab's shelves. `feature`: the
+// big one, two by two, with its date; `bare`: no title. Inside a .shelf--desk it's pinned up a little
+// crooked; inside a .shelf--blocks it sits on a flat block of its own boldest colour instead, set off
+// behind it like the spotlight, with its title underneath. `extras` adds what the old gallery's tiles
+// had: horns, ears or a hat on hover, "new" and "redraw" stamps, a like count (filled in by
+// src/scripts/gallery-filter.ts) and a sparkle on pieces with a vector. With a CUTOUT.png, hovering
+// instead turns the art into a plain backdrop and its character leaps out over the frame.
+import type { Piece } from "src/helpers/pieces";
+import { quirkCounts } from "src/helpers/quirks";
+import { getCutout } from "src/helpers/cutouts";
+import { HEART_PATH } from "src/helpers/likes";
+import "@styles/quirks.css";
+
+interface Props {
+  piece: Piece;
+  feature?: boolean;
+  bare?: boolean;
+  eager?: boolean;
+  pin?: boolean;
+  block?: boolean;
+  extras?: boolean;
+  date?: string;
+  index?: number; // its place in the viewer's list, for galleries that open it in their own order
+  tags?: string[]; // for galleries that filter by them
+}
+const { piece: p, feature = false, bare = false, eager = false, pin = false, block = false, extras = false, date, index, tags } =
+  Astro.props;
+const titled = !bare && !block; // the title on the paper; with a block it goes under it
+const figure = extras ? await getCutout(p.id, 560) : null;
+// A character stepping out brings its own horns
+const pair = extras && !figure ? p.quirkPair : null;
+const corner = extras && !figure ? p.quirkCorner : null;
+---
+
+<div
+  class:list={["tile", feature && "tile--feature", (pair || corner) && "quirk-host"]}
+  style={block ? `--block:${p.accent}` : undefined}
+  data-index={index}
+  data-id={p.id}
+  data-tags={tags?.join("|")}
+>
+  <div class="tile-frame">
+    {block && <span class="tile-block" aria-hidden="true" />}
+    {
+      pair && (
+        <div class="quirk-pair" data-quirk={pair} data-count={quirkCounts[pair]} style={`--shape:var(--${pair}-0);`} aria-hidden="true">
+          <span class="quirk-piece quirk-left" />
+          <span class="quirk-piece quirk-right" />
+        </div>
+      )
+    }
+    <button
+      class:list={["print", !titled && "print--plain"]}
+      type="button"
+      data-art={p.id}
+      data-lightbox-index={index}
+      aria-label={titled ? undefined : p.title}
+    >
+      {pin && <span class="pin" aria-hidden="true" />}
+      {corner && <span class="quirk-corner" data-quirk={corner} data-count={quirkCounts[corner]} style={`--shape:var(--${corner}-0);`} aria-hidden="true" />}
+      {extras && p.isNew && <span class="stamp stamp--new">new</span>}
+      {extras && p.redraw && <span class="stamp stamp--redraw">redraw</span>}
+      {
+        extras && (
+          <span class="stamp stamp--likes" hidden>
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d={HEART_PATH} />
+            </svg>
+            <span class="like-num" />
+          </span>
+        )
+      }
+      {
+        extras && p.vector && (
+          <span class="vector-mark" title="Draw out plays for this one in the viewer">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M12 2c.6 4.6 2.4 6.4 7 7-4.6.6-6.4 2.4-7 7-.6-4.6-2.4-6.4-7-7 4.6-.6 6.4-2.4 7-7z" />
+              <path d="M19 14c.3 2 1 2.7 3 3-2 .3-2.7 1-3 3-.3-2-1-2.7-3-3 2-.3 2.7-1 3-3z" />
+            </svg>
+          </span>
+        )
+      }
+      <img src={feature ? p.full : p.thumb} alt="" loading={eager ? "eager" : "lazy"} decoding="async" />
+      {figure && <span class="backdrop" aria-hidden="true" />}
+      {
+        titled && (
+          <span class="print-title">
+            {p.title}
+            {date && <span class="print-date">{date}</span>}
+          </span>
+        )
+      }
+    </button>
+    {figure && <img class="figure" src={figure.src} alt="" loading="lazy" decoding="async" />}
+  </div>
+  {block && !bare && <p class="tile-caption" aria-hidden="true">{p.title}</p>}
+</div>
+
+<style>
+  .tile {
+    position: relative;
+    min-width: 0;
+  }
+
+  .tile--feature {
+    grid-column: span 2;
+    grid-row: span 2;
+  }
+
+  .tile-frame {
+    position: relative;
+  }
+
+  /* The art as paper prints, like everywhere else on the site */
+  .print {
+    position: relative;
+    display: block;
+    width: 100%;
+    padding: 6px 6px 0;
+    border: none;
+    border-radius: 6px;
+    background: var(--text-color);
+    color: var(--primary-color);
+    box-shadow: 5px 5px 0 var(--edge-color);
+    font: inherit;
+    text-align: left;
+    cursor: zoom-in;
+    transition:
+      transform 0.2s ease,
+      box-shadow 0.2s ease;
+  }
+
+  .print:hover,
+  .print:focus-visible {
+    transform: translate(-2px, -2px);
+    box-shadow: 7px 7px 0 var(--edge-color);
+  }
+
+  .print img {
+    display: block;
+    width: 100%;
+    aspect-ratio: 1;
+    border-radius: 3px;
+    object-fit: cover;
+  }
+
+  .print--plain {
+    padding-bottom: 6px;
+  }
+
+  .print-title {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 12px;
+    overflow: hidden;
+    padding: 7px 3px 8px;
+    font-size: 0.92rem;
+    font-weight: 600;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .tile--feature .print-title {
+    font-size: 1.1rem;
+  }
+
+  .print-date {
+    flex-shrink: 0;
+    color: color-mix(in srgb, var(--primary-color) 55%, transparent);
+    font-size: 0.9rem;
+    font-weight: 500;
+  }
+
+  .print:focus-visible {
+    outline: 3px solid var(--accent-color);
+    outline-offset: 3px;
+  }
+
+  /* Desk: pinned up a little crooked, straightening up when you reach for it. The tilt is set on
+     the tile, so the horns behind the print tilt with it. */
+  :global(.shelf--desk) .print {
+    transform: rotate(var(--tilt, -1.5deg));
+    transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  :global(.shelf--desk) .tile:nth-child(2n) {
+    --tilt: 1.5deg;
+  }
+
+  :global(.shelf--desk) .tile:nth-child(3n) {
+    --tilt: -1deg;
+  }
+
+  :global(.shelf--desk) .tile:nth-child(5n) {
+    --tilt: 2deg;
+  }
+
+  :global(.shelf--desk) .print:hover,
+  :global(.shelf--desk) .print:focus-visible {
+    transform: rotate(0deg) scale(1.04);
+    box-shadow: 5px 5px 0 var(--edge-color);
+  }
+
+  .pin {
+    position: absolute;
+    top: -6px;
+    left: 50%;
+    z-index: 1;
+    width: 14px;
+    height: 14px;
+    margin-left: -7px;
+    border-radius: 50%;
+    background: var(--accent-color);
+    box-shadow:
+      1px 2px 0 var(--edge-color),
+      inset -2px -2px 0 rgb(0 0 0 / 0.2);
+  }
+
+  /* Blocks: each print on a flat block of its own boldest colour, like the spotlight. Reaching for
+     a print lifts it off its block. */
+  .tile-block {
+    position: absolute;
+    inset: 0;
+    border-radius: 8px;
+    background: var(--block);
+    transform: translate(6%, 6%);
+  }
+
+  :global(.shelf--blocks) .print {
+    padding: 8px;
+    box-shadow: 6px 6px 0 var(--edge-color);
+  }
+
+  :global(.shelf--blocks) .print:hover,
+  :global(.shelf--blocks) .print:focus-visible {
+    transform: translate(-4px, -4px) rotate(0deg);
+    box-shadow: 8px 8px 0 var(--edge-color);
+  }
+
+  .tile-caption {
+    overflow: hidden;
+    margin: calc(6% + 0.5rem) 0 0;
+    font-family: var(--font-accent);
+    font-size: 0.95rem;
+    letter-spacing: 0.02em;
+    text-align: right;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    opacity: 0.6;
+  }
+
+  /* The horns (or ears) behind the print tilt and lift exactly as the print does */
+  .quirk-pair {
+    transform: rotate(var(--tilt, 0deg));
+    transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  :global(.shelf--blocks) .tile:has(.print:is(:hover, :focus-visible)) .quirk-pair {
+    transform: translate(-4px, -4px);
+  }
+
+  :global(.shelf--desk:not(.shelf--blocks)) .tile:has(.print:is(:hover, :focus-visible)) .quirk-pair {
+    transform: scale(1.04);
+  }
+
+  /* Stepping out: a hard cut to a backdrop in the piece's colour, with the character springing up in
+     front of it, over the frame's top and sides. It's only cut off along the art's bottom edge. */
+  .backdrop {
+    position: absolute;
+    inset: 8px;
+    background:
+      radial-gradient(circle, rgb(0 0 0 / 0.2) 1.4px, transparent 1.9px) 0 0 / 8px 8px,
+      linear-gradient(112deg, var(--block) 46%, oklch(from var(--block) calc(l * 0.84) c h) 46%);
+    outline: 2px solid #111;
+    outline-offset: -2px;
+    visibility: hidden;
+  }
+
+  .figure {
+    position: absolute;
+    bottom: 10px;
+    left: -13%;
+    width: 126%;
+    max-width: none;
+    height: 122%;
+    object-fit: contain;
+    object-position: 50% 100%;
+    pointer-events: none;
+    visibility: hidden;
+    transform: translate(-4px, 26%) scale(0.86);
+    transform-origin: 50% 100%;
+    clip-path: inset(-60% -60% 0);
+  }
+
+  .tile:has(.print:is(:hover, :focus-visible)) {
+    z-index: 3; /* over its neighbours */
+  }
+
+  .print:is(:hover, :focus-visible) .backdrop,
+  .print:is(:hover, :focus-visible) ~ .figure {
+    visibility: visible;
+  }
+
+  .print:is(:hover, :focus-visible) ~ .figure {
+    transform: translate(-4px, -4px);
+    transition: transform 0.38s cubic-bezier(0.3, 1.5, 0.5, 1);
+  }
+
+  /* While it's open in the viewer its print is away, and so is the character */
+  .print[style*="visibility: hidden"] ~ .figure,
+  .print[style*="visibility: hidden"] .backdrop {
+    visibility: hidden;
+  }
+
+  /* Small stamps on the print's corners, as on the old gallery's tiles */
+  .stamp {
+    position: absolute;
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 2px 7px 0;
+    border-radius: 4px;
+    color: var(--primary-color);
+    font-family: var(--font-accent);
+    font-size: 0.72rem;
+    letter-spacing: 0.03em;
+    box-shadow: 2px 2px 0 var(--edge-color);
+  }
+
+  .stamp[hidden] {
+    display: none;
+  }
+
+  .stamp--new {
+    top: 14px;
+    right: 14px;
+    background: var(--accent-color);
+    transform: rotate(6deg);
+  }
+
+  .stamp--redraw {
+    top: 14px;
+    left: 14px;
+    background: var(--text-color);
+    transform: rotate(-6deg);
+  }
+
+  .stamp--likes {
+    right: 14px;
+    bottom: 14px;
+    background: var(--text-color);
+    transform: rotate(-4deg);
+  }
+
+  .stamp--likes svg {
+    margin-top: -2px;
+    color: #e5233f;
+  }
+
+  .vector-mark {
+    position: absolute;
+    left: 14px;
+    bottom: 14px;
+    z-index: 5;
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: var(--text-color);
+    color: var(--accent-color);
+    box-shadow: 2px 2px 0 var(--edge-color);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .print,
+    .quirk-pair,
+    .print:is(:hover, :focus-visible) ~ .figure,
+    :global(.shelf--desk) .print {
+      transition: none;
+    }
+  }
+</style>

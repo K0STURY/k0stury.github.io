@@ -1,9 +1,10 @@
 ---
-// The 100-day challenge: every piece pinned up on one wall, in day order.
+// The 100-day challenge: every piece on one wall, in day order.
 // The intro lives in src/content/pages/100-days.md; the pieces in src/assets/challenge.
 import { getEntry } from "astro:content";
 import BaseLayout from "@layouts/base-layout.astro";
 import Lightbox from "@components/lightbox.svelte";
+import PageStage from "@components/page-stage.astro";
 import { getChallenge } from "src/helpers/challenge";
 import { getMascotFrames } from "src/helpers/mascot";
 
@@ -15,20 +16,17 @@ const { title, description } = entry.data;
 const { days, images, pieceCount, cover } = await getChallenge();
 const extraDays = days.filter((d) => d.pieces.length > 1).length;
 
-// Hand-placed feel without randomness: small tilts and drops cycled by position,
-// and every third print taped instead of pinned
-const tilts = [-3, 2, -1.5, 3.5, -2.5, 1, -4, 2.5];
-const drops = [0, 10, -6, 14, 4, -10, 8, -2];
-
 // Ten chapters of ten days: landmarks for the long scroll, and what the tracker jumps between
 const chapters = Array.from({ length: 10 }, (_, k) => {
   const from = k * 10 + 1;
   const to = from + 9;
   const inRange = days.filter((d) => d.day >= from && d.day <= to);
-  return { from, to, days: inRange, pieces: inRange.reduce((sum, d) => sum + d.pieces.length, 0) };
+  const all = inRange.flatMap((d) => d.pieces);
+  // Cut in the colour of its first piece that made the gallery
+  return { from, to, days: inRange, pieces: all.length, tone: (all.find((p) => p.featured) ?? all[0])?.accent };
 });
 
-const stamps: Record<number, string> = { 1: "day one!", 50: "halfway!", 100: "made it!" };
+const stamps: Record<number, string> = { 1: "Day one!", 50: "Halfway!", 100: "Made it!" };
 
 // The flipbook: every piece in day order
 const flipFrames = days.flatMap((d) => d.pieces.map((p) => ({ src: p.thumb, day: d.day })));
@@ -43,36 +41,33 @@ const cameo = { sleep: zzz.length ? zzz : idle, wake, idle: idle.length ? idle :
   tagline="day 101: still drawing."
 >
   <article class="challenge">
-    <a href="/" class="challenge-back" data-astro-prefetch>The gallery</a>
-
-    <header class="challenge-head">
-      <h1 class="challenge-title">{title}</h1>
+    <PageStage art={98}>
+      <h1>{title}</h1>
+      <div class="challenge-head">
       <div class="challenge-intro">
         <Content />
       </div>
-      <p class="challenge-tally" aria-label={`${days.length} days, ${pieceCount} pieces, ${extraDays} days with more than one`}>
+      <p class="challenge-tally capsule" aria-label={`${days.length} days, ${pieceCount} pieces, ${extraDays} days with more than one`}>
         <span><strong>{days.length}</strong> days</span>
         <span><strong>{pieceCount}</strong> pieces</span>
         <span><strong>{extraDays}</strong> overachiever days</span>
       </p>
-      <button class="flip-open" id="flip-open" type="button">flip through all 100 days</button>
-    </header>
+      <button class="pill-button" id="flip-open" type="button">Flip through all 100 days</button>
+      </div>
+    </PageStage>
 
     <div class="chapters" id="chapters">
       {
-        chapters.map((chapter, c) => (
-          <section class="chapter" id={`days-${chapter.from}`} aria-label={`Days ${chapter.from} to ${chapter.to}`}>
+        chapters.map((chapter) => (
+          <section class="chapter" id={`days-${chapter.from}`} style={`--tone:${chapter.tone};`} aria-label={`Days ${chapter.from} to ${chapter.to}`}>
             <div class="chapter-head">
-              <h2 class:list={["chapter-note", c % 2 === 1 && "chapter-note--paper"]}>
-                days {chapter.from}–{chapter.to}
-              </h2>
+              <h2 class="chapter-title">Days {chapter.from}–{chapter.to}</h2>
               <span class="chapter-count">{chapter.pieces} pieces</span>
-              <span class="chapter-line" aria-hidden="true" />
             </div>
             <ol class="wall">
       {
         chapter.days.map(({ day, pieces }) => (
-          <li class="day" id={`day-${day}`} data-day={day} style={`--drop:${drops[day % drops.length]}px;`}>
+          <li class="day" id={`day-${day}`} data-day={day}>
             {stamps[day] && <span class="stamp">{stamps[day]}</span>}
             {day === 100 && cameo.sleep.length > 0 && (
               <span class="cameo" id="cameo" aria-hidden="true">
@@ -88,22 +83,17 @@ const cameo = { sleep: zzz.length ? zzz : idle, wake, idle: idle.length ? idle :
               </span>
             )}
             <span class="day-tag">
-              day {day}
+              Day {day}
               {pieces.length > 1 && <span class="day-count">×{pieces.length}</span>}
             </span>
             <div class="day-prints">
-              {pieces.map((p, k) => (
+              {pieces.map((p) => (
                 <button
                   class:list={["print", p.featured && "is-featured"]}
                   data-lightbox-index={p.index}
-                  style={`--tilt:${tilts[(day + k * 3) % tilts.length]}deg; --ratio:${(p.width / p.height).toFixed(3)};`}
+                  style={`--block:${p.accent}; --ratio:${(p.width / p.height).toFixed(3)};`}
                   aria-label={p.label}
                 >
-                  {(day + k) % 3 === 0 ? (
-                    <span class="tape" aria-hidden="true" />
-                  ) : (
-                    <span class="pin" aria-hidden="true" />
-                  )}
                   <img
                     loading="lazy"
                     decoding="async"
@@ -126,8 +116,8 @@ const cameo = { sleep: zzz.length ? zzz : idle, wake, idle: idle.length ? idle :
     </div>
 
     <!-- Where you are in the 100 days; the ticks jump between chapters -->
-    <nav class="tracker" id="tracker" aria-label="Jump to a chapter">
-      <p class="tracker-day">day <strong id="tracker-day">1</strong><span class="tracker-of">/ 100</span></p>
+    <nav class="tracker glass-panel" id="tracker" aria-label="Jump to a chapter">
+      <p class="tracker-day">Day <strong id="tracker-day">1</strong><span class="tracker-of">/ 100</span></p>
       <ol class="tracker-ticks">
         {
           chapters.map((chapter) => (
@@ -143,7 +133,7 @@ const cameo = { sleep: zzz.length ? zzz : idle, wake, idle: idle.length ? idle :
       </ol>
     </nav>
 
-    <a href="/#gallery-scene" class="challenge-end" data-astro-prefetch>See the whole stash</a>
+    <a href="/?show=All" class="pill-button challenge-end" data-astro-prefetch>See all the art</a>
 
     <!-- The flipbook: all the pieces flicked through in one spot -->
     <div
@@ -158,10 +148,10 @@ const cameo = { sleep: zzz.length ? zzz : idle, wake, idle: idle.length ? idle :
       <div class="flip-stage">
         <div class="flip-card" id="flip-card"></div>
         <div class="flip-progress" aria-hidden="true"><span id="flip-bar"></span></div>
-        <p class="flip-day">day <strong id="flip-day">1</strong><span>/ 100</span></p>
+        <p class="flip-day">Day <strong id="flip-day">1</strong><span>/ 100</span></p>
         <div class="flip-buttons">
-          <button class="flip-btn" id="flip-again" type="button" hidden>again!</button>
-          <button class="flip-btn flip-btn--close" id="flip-close" type="button">close</button>
+          <button class="pill-button" id="flip-again" type="button" hidden>Again</button>
+          <button class="pill-button pill-button--quiet" id="flip-close" type="button">Close</button>
         </div>
       </div>
     </div>
@@ -196,7 +186,7 @@ const cameo = { sleep: zzz.length ? zzz : idle, wake, idle: idle.length ? idle :
   });
 
   // The flipbook: preloads every piece (from the first hover on its button), then flicks
-  // through them in order with a little jitter, like thumbing a stack of pages
+  // through them in order
   function setUpFlipbook() {
     const openBtn = document.getElementById("flip-open");
     const book = document.getElementById("flipbook");
@@ -226,7 +216,6 @@ const cameo = { sleep: zzz.length ? zzz : idle, wake, idle: idle.length ? idle :
       card.replaceChildren(load()[i]);
       dayEl.textContent = String(frames[i].day);
       bar.style.width = `${((i + 1) / frames.length) * 100}%`;
-      card.style.setProperty("--jitter", `${(Math.random() * 5 - 2.5).toFixed(1)}deg`);
     };
 
     const play = async () => {
@@ -327,7 +316,9 @@ const cameo = { sleep: zzz.length ? zzz : idle, wake, idle: idle.length ? idle :
     if (!tracker || !chapters || !dayEl) return;
     const ticks = [...tracker.querySelectorAll<HTMLAnchorElement>("a[data-from]")];
 
-    const show = new IntersectionObserver(([entry]) => tracker.classList.toggle("is-on", entry.isIntersecting));
+    const show = new IntersectionObserver(([entry]) => tracker.classList.toggle("is-on", entry.isIntersecting), {
+      rootMargin: "0px 0px -60% 0px", // not before the intro is out of its way
+    });
     show.observe(chapters);
 
     const inBand = new Set<number>();
@@ -362,7 +353,7 @@ const cameo = { sleep: zzz.length ? zzz : idle, wake, idle: idle.length ? idle :
         const target = document.getElementById(`days-${tick.dataset.from}`);
         if (!target) return;
         e.preventDefault();
-        if (window.lenis && smooth) window.lenis.scrollTo(target, { offset: -90 });
+        if (window.lenis && smooth) window.lenis.scrollTo(target);
         else target.scrollIntoView({ behavior: smooth ? "smooth" : "auto", block: "start" });
       });
     });
@@ -371,99 +362,31 @@ const cameo = { sleep: zzz.length ? zzz : idle, wake, idle: idle.length ? idle :
 
 <style>
   .challenge {
+    --above: 5.75rem;
+
     width: 100%;
     max-width: 1280px;
     margin: 0 auto;
-    padding: 7.5rem 1.5rem 2rem;
-  }
-
-  /* Paper labels, like the process page's */
-  .challenge-back,
-  .challenge-end {
-    display: inline-block;
-    padding: 0.35rem 0.85rem 0.2rem;
-    border-radius: 4px;
-    background: var(--text-color);
-    color: var(--primary-color);
-    box-shadow: 3px 3px 0 var(--edge-color);
-    font-family: var(--font-accent);
-    letter-spacing: 0.02em;
-    text-decoration: none;
-    transform: rotate(-2deg);
-    transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
-  }
-
-  .challenge-back::before {
-    content: "‹ ";
+    padding: var(--above) 1.5rem 2rem;
   }
 
   .challenge-end {
     display: table;
-    margin: 4rem auto 0;
-    padding: 0.55rem 1.2rem 0.4rem;
-    background: var(--accent-color);
-    font-size: 1.2rem;
-    transform: rotate(1.5deg);
+    margin: 5rem auto 0;
   }
 
-  .challenge-end::after {
-    content: " ›";
-  }
-
-  .challenge-back:hover,
-  .challenge-back:focus-visible,
-  .challenge-end:hover,
-  .challenge-end:focus-visible {
-    transform: rotate(0deg) scale(1.06);
-  }
-
-  .challenge-back:focus-visible,
-  .challenge-end:focus-visible {
-    outline: 3px solid var(--accent-color);
-    outline-offset: 3px;
-  }
-
-  /* Title on an accent sticky note, intro beside it, the tally on a paper slip */
   .challenge-head {
     display: flex;
     flex-direction: column;
     align-items: flex-start;
     gap: 1.25rem;
-    margin: 2.75rem 0 3.5rem;
-  }
-
-  .challenge-title {
-    position: relative;
-    padding: 0.9rem 1.4rem 1.05rem;
-    border-radius: 6px;
-    background: var(--accent-color);
-    color: var(--primary-color);
-    box-shadow: 5px 5px 0 var(--edge-color);
-    font-family: var(--font-accent);
-    font-size: clamp(2.1rem, 6vw, 3.25rem);
-    font-weight: 400;
-    line-height: 1;
-    letter-spacing: 0.01em;
-    transform: rotate(-1.5deg);
-  }
-
-  .challenge-title::before {
-    content: "";
-    position: absolute;
-    top: -10px;
-    left: 50%;
-    width: 44px;
-    height: 16px;
-    border-radius: 2px;
-    background: rgba(244, 240, 232, 0.35);
-    transform: translateX(-50%) rotate(-4deg);
+    margin-top: 1.25rem;
   }
 
   .challenge-intro {
     max-width: 60ch;
-    color: rgba(244, 240, 232, 0.75);
+    color: rgb(244 240 232 / 0.86);
     font-size: 1.1rem;
-    font-weight: 600;
     line-height: 1.55;
   }
 
@@ -473,74 +396,69 @@ const cameo = { sleep: zzz.length ? zzz : idle, wake, idle: idle.length ? idle :
 
   .challenge-tally {
     display: flex;
-    flex-wrap: wrap;
-    gap: 0.4rem 1.4rem;
-    padding: 0.6rem 1.1rem 0.45rem;
-    border-radius: 6px;
-    background: var(--text-color);
-    color: rgba(26, 24, 32, 0.75);
-    box-shadow: 4px 4px 0 var(--edge-color);
-    font-weight: 700;
-    transform: rotate(1deg);
+    max-width: 100%;
+    margin: 0;
+    padding: 9px 4px;
+    color: rgb(244 240 232 / 0.75);
+    font-size: 0.95rem;
+  }
+
+  .challenge-tally span {
+    padding: 0 16px;
+  }
+
+  .challenge-tally span + span {
+    border-left: 1px solid rgb(244 240 232 / 0.14);
   }
 
   .challenge-tally strong {
-    color: var(--primary-color);
-    font-family: var(--font-accent);
-    font-size: 1.35rem;
-    font-weight: 400;
+    color: var(--text-color);
+    font-weight: 700;
   }
 
-  /* Chapters: a label and a dashed rule across the board every ten days */
+  /* Chapters: every ten days, the name in big lettering over a slanted cut of its colour */
   .chapters {
     --h: 190px;
   }
 
-  .chapter + .chapter {
-    margin-top: 4.5rem;
+  .chapter {
+    scroll-margin-top: 4rem;
   }
 
-  .chapter {
-    scroll-margin-top: 6rem;
+  .chapter + .chapter {
+    margin-top: 6rem;
   }
 
   .chapter-head {
+    position: relative;
     display: flex;
-    align-items: center;
+    align-items: baseline;
     gap: 1rem;
-    margin-bottom: 2.4rem;
+    margin-bottom: 2.6rem;
+    padding-bottom: 26px;
   }
 
-  .chapter-note {
-    flex-shrink: 0;
-    padding: 0.35rem 0.95rem 0.2rem;
-    border-radius: 4px;
-    background: var(--accent-color);
-    color: var(--primary-color);
-    box-shadow: 4px 4px 0 var(--edge-color);
+  .chapter-head::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 0;
+    height: 20px;
+    background: var(--tone);
+    clip-path: polygon(0 60%, 100% 0, 100% 22%, 0 100%);
+  }
+
+  .chapter-title {
+    margin: 0;
     font-family: var(--font-accent);
-    font-size: 1.4rem;
+    font-size: clamp(2rem, 4.4vw, 3.2rem);
     font-weight: 400;
-    letter-spacing: 0.02em;
+    line-height: 1;
     white-space: nowrap;
-    transform: rotate(-2deg);
-  }
-
-  .chapter-note--paper {
-    background: var(--text-color);
-    transform: rotate(1.5deg);
   }
 
   .chapter-count {
-    flex-shrink: 0;
-    color: rgba(244, 240, 232, 0.55);
-    font-weight: 700;
+    color: var(--muted);
     white-space: nowrap;
-  }
-
-  .chapter-line {
-    flex: 1;
-    border-top: 2px dashed rgba(244, 240, 232, 0.16);
   }
 
   /* The wall: days flow left to right in order, each print at its own shape */
@@ -548,9 +466,10 @@ const cameo = { sleep: zzz.length ? zzz : idle, wake, idle: idle.length ? idle :
     display: flex;
     flex-wrap: wrap;
     justify-content: center;
-    align-items: flex-start;
-    gap: 2.6rem 2rem;
+    align-items: flex-end;
+    gap: 2.6rem 2.2rem;
     list-style: none;
+    margin: 0;
     padding: 0;
   }
 
@@ -559,100 +478,70 @@ const cameo = { sleep: zzz.length ? zzz : idle, wake, idle: idle.length ? idle :
     display: flex;
     flex-direction: column;
     align-items: flex-start;
-    gap: 0.35rem;
-    transform: translateY(var(--drop));
-    scroll-margin-top: 7rem;
+    gap: 0.5rem;
+    max-width: 100%;
+    scroll-margin-top: 5rem;
   }
 
   .day-tag {
-    position: relative;
-    z-index: 3;
-    margin-left: 0.4rem;
-    padding: 0.15rem 0.55rem 0.05rem;
-    border-radius: 3px;
-    background: var(--text-color);
-    color: var(--primary-color);
-    box-shadow: 2px 2px 0 var(--edge-color);
-    font-family: var(--font-accent);
-    font-size: 0.8rem;
-    letter-spacing: 0.03em;
-    transform: rotate(-3deg);
+    color: var(--muted);
+    font-size: 0.88rem;
+    font-weight: 600;
   }
 
   .day-count {
-    margin-left: 0.3rem;
-    color: var(--accent-color);
-    -webkit-text-stroke: 0.4px var(--primary-color);
+    margin-left: 0.25rem;
+    color: var(--text-color);
   }
 
   .day-prints {
     display: flex;
     flex-wrap: wrap;
-    align-items: flex-start;
+    align-items: flex-end;
+    gap: 1.2rem 1.1rem;
     max-width: 100%;
   }
 
-  .day {
-    max-width: 100%;
-  }
-
-  /* A day's extra pieces overlap a little, like a loose fan: never more than a sliver,
-     so every piece and its pin stays in view */
-  .print + .print {
-    margin-left: max(-20px, calc(var(--h) * -0.1));
-    margin-top: 0.9rem;
-  }
-
-  /* Milestone stickers on day 1, 50 and 100 */
+  /* Milestones on day 1, 50 and 100 */
   .stamp {
     position: absolute;
-    top: -1.1rem;
-    right: -0.8rem;
-    z-index: 6;
-    padding: 0.3rem 0.7rem 0.15rem;
+    top: -6px;
+    right: 0;
+    padding: 4px 12px;
     border-radius: 999px;
-    background: var(--accent-color);
+    background: var(--text-color);
     color: var(--primary-color);
-    box-shadow: 3px 3px 0 var(--edge-color);
-    font-family: var(--font-accent);
-    font-size: 0.85rem;
-    letter-spacing: 0.03em;
+    font-size: 0.82rem;
+    font-weight: 700;
     white-space: nowrap;
-    transform: rotate(8deg);
     pointer-events: none;
   }
 
+  /* The art ruled in ink on a block of its own colour, like the gallery's prints */
   .print {
     position: relative;
     display: block;
     /* Its own shape at the wall's height (bigger for featured days), never wider than the screen */
-    width: min(calc(var(--h) * var(--scale, 1) * var(--ratio)), calc(100vw - 2.5rem));
+    width: min(calc(var(--h) * var(--scale, 1) * var(--ratio)), calc(100vw - 3rem));
     aspect-ratio: var(--ratio);
     flex-shrink: 0;
     padding: 0;
-    border: 5px solid var(--text-color);
-    border-radius: 4px;
-    background: var(--text-color);
-    box-shadow: 5px 5px 0 var(--edge-color);
+    border: none;
+    background: var(--block);
+    box-shadow: 7px 7px 0 var(--block);
     cursor: pointer;
-    transform: rotate(var(--tilt));
-    transition:
-      transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1),
-      box-shadow 0.25s ease;
+    transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
   }
 
-  /* Days that also made the gallery are pinned up bigger, so the wall has peaks */
+  /* Days that also made the gallery are put up bigger, so the wall has peaks */
   .print.is-featured {
     --scale: 1.32;
-
-    border-width: 6px;
   }
 
   .print:hover,
   .print:focus-visible {
     z-index: 5;
-    transform: rotate(0deg) translateY(-6px) scale(1.05);
-    box-shadow: 9px 9px 0 var(--accent-color);
+    transform: translateY(-4px) scale(1.04);
   }
 
   .print:focus-visible {
@@ -665,168 +554,99 @@ const cameo = { sleep: zzz.length ? zzz : idle, wake, idle: idle.length ? idle :
     width: 100%;
     height: 100%;
     object-fit: cover;
+    outline: 2px solid #111;
+    outline-offset: -2px;
     pointer-events: none;
   }
 
-  .pin {
-    position: absolute;
-    top: -12px;
-    left: 50%;
-    z-index: 2;
-    width: 14px;
-    height: 14px;
-    border-radius: 50%;
-    background: var(--accent-color);
-    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.4), inset 0 -2px 2px rgba(0, 0, 0, 0.2);
-    transform: translateX(-50%);
-  }
-
-  .tape {
-    position: absolute;
-    top: -14px;
-    left: 50%;
-    z-index: 2;
-    width: 56px;
-    height: 18px;
-    border-radius: 2px;
-    background: color-mix(in srgb, var(--accent-color) 75%, transparent);
-    transform: translateX(-50%) rotate(-4deg);
-  }
-
-  /* The tracker: a paper slip in the corner while you browse the wall */
+  /* The tracker: where you are in the 100 days, down the left margin, clear of the art */
   .tracker {
     position: fixed;
-    left: 1.5rem;
-    bottom: 1.5rem;
-    z-index: 40;
+    top: 50%;
+    left: 1rem;
+    z-index: 38;
     display: flex;
     flex-direction: column;
-    gap: 0.4rem;
-    padding: 0.55rem 0.8rem 0.6rem;
-    border-radius: 6px;
-    background: var(--text-color);
-    color: var(--primary-color);
-    box-shadow: 4px 4px 0 var(--edge-color);
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.8rem 0.6rem 0.7rem;
+    border-radius: 18px;
     opacity: 0;
     pointer-events: none;
-    transform: translateY(12px) rotate(-2deg);
+    transform: translate(-12px, -50%);
     transition:
       opacity 0.25s ease,
-      transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+      transform 0.3s ease;
   }
 
   .tracker.is-on {
     opacity: 1;
     pointer-events: auto;
-    transform: rotate(-2deg);
+    transform: translateY(-50%);
   }
 
   .tracker-day {
-    font-family: var(--font-accent);
-    font-size: 0.95rem;
-    letter-spacing: 0.02em;
-    line-height: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    margin: 0;
+    color: var(--muted);
+    font-size: 0.75rem;
+    line-height: 1.2;
   }
 
   .tracker-day strong {
-    display: inline-block;
-    min-width: 2.2ch;
-    margin-left: 0.2rem;
-    font-size: 1.5rem;
-    font-weight: 400;
+    color: var(--text-color);
+    font-size: 1.3rem;
+    font-weight: 700;
     font-variant-numeric: tabular-nums;
-  }
-
-  .tracker-of {
-    margin-left: 0.15rem;
-    opacity: 0.55;
   }
 
   .tracker-ticks {
     display: flex;
-    gap: 3px;
+    flex-direction: column;
     list-style: none;
+    margin: 0;
     padding: 0;
   }
 
+  /* The line in it is thin; the link around it is easier to hit */
   .tracker-ticks a {
     display: block;
-    width: 12px;
-    height: 16px;
-    border-radius: 2px;
-    background: rgba(26, 24, 32, 0.14);
-    transition: background-color 0.2s ease, transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+    padding: 5px 6px;
   }
 
-  .tracker-ticks a.is-done {
-    background: rgba(26, 24, 32, 0.45);
+  .tracker-ticks a::before {
+    content: "";
+    display: block;
+    width: 18px;
+    height: 4px;
+    border-radius: 999px;
+    background: rgb(244 240 232 / 0.18);
+    transition:
+      background-color 0.2s ease,
+      transform 0.2s ease;
   }
 
-  .tracker-ticks a.is-here {
-    background: var(--accent-color);
-    transform: scaleY(1.25);
+  .tracker-ticks a.is-done::before {
+    background: rgb(244 240 232 / 0.5);
   }
 
-  .tracker-ticks a:hover,
+  .tracker-ticks a.is-here::before,
+  .tracker-ticks a:hover::before {
+    background: var(--text-color);
+    transform: scale(1.3, 1.25);
+  }
+
   .tracker-ticks a:focus-visible {
-    background: var(--accent-color);
-    transform: scaleY(1.4);
+    border-radius: 6px;
+    outline: 2px solid var(--accent-color);
   }
 
-  .tracker-ticks a:focus-visible {
-    outline: 2px solid var(--primary-color);
-    outline-offset: 2px;
-  }
-
-  /* Wide screens: a slim ruler down the left margin, clear of the art */
-  @media (min-width: 901px) {
-    .tracker {
-      top: 50%;
-      bottom: auto;
-      left: 1rem;
-      align-items: center;
-      padding: 0.6rem 0.45rem 0.55rem;
-      transform: translate(-12px, -50%) rotate(-2deg);
-    }
-
-    .tracker.is-on {
-      transform: translateY(-50%) rotate(-2deg);
-    }
-
-    .tracker-day {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      font-size: 0.75rem;
-    }
-
-    .tracker-day strong {
-      min-width: 0;
-      margin-left: 0;
-      font-size: 1.35rem;
-    }
-
-    .tracker-of {
-      margin-left: 0;
-      font-size: 0.7rem;
-    }
-
-    .tracker-ticks {
-      flex-direction: column;
-    }
-
-    .tracker-ticks a {
-      width: 18px;
-      height: 9px;
-    }
-
-    .tracker-ticks a.is-here {
-      transform: scaleX(1.3);
-    }
-
-    .tracker-ticks a:hover,
-    .tracker-ticks a:focus-visible {
-      transform: scaleX(1.4);
+  /* Room for the tracker where the page has no margin of its own */
+  @media (min-width: 901px) and (max-width: 1420px) {
+    .chapters {
+      padding-left: 4.2rem;
     }
   }
 
@@ -836,80 +656,82 @@ const cameo = { sleep: zzz.length ? zzz : idle, wake, idle: idle.length ? idle :
     }
 
     .wall {
-      gap: 2.2rem 1.4rem;
+      gap: 2.2rem 1.6rem;
+    }
+
+    /* No margin to sit in: a strip just above the tab bar */
+    .tracker {
+      top: auto;
+      bottom: 84px;
+      left: 50%;
+      flex-direction: row;
+      padding: 0.45rem 0.7rem 0.45rem 1rem;
+      border-radius: 999px;
+      transform: translate(-50%, 12px);
+    }
+
+    .tracker.is-on {
+      transform: translateX(-50%);
+    }
+
+    .tracker-day {
+      flex-direction: row;
+      align-items: baseline;
+      gap: 0.3rem;
+      white-space: nowrap;
+    }
+
+    .tracker-day strong {
+      min-width: 2ch;
+      font-size: 1.05rem;
+      text-align: center;
+    }
+
+    .tracker-ticks {
+      flex-direction: row;
+    }
+
+    .tracker-ticks a {
+      padding: 9px 2px;
+    }
+
+    .tracker-ticks a::before {
+      width: 12px;
     }
   }
 
   @media (max-width: 560px) {
     .challenge {
-      padding: 6rem 1rem 2rem;
+      --above: 4.5rem;
+      padding: var(--above) 1.1rem 2rem;
+    }
+
+    .challenge-tally {
+      font-size: 0.82rem;
+    }
+
+    .challenge-tally span {
+      padding: 0 10px;
     }
 
     .chapters {
       --h: 104px;
     }
 
+    .chapter + .chapter {
+      margin-top: 4.5rem;
+    }
+
     .wall {
-      gap: 1.8rem 1rem;
-    }
-
-    .chapter-head {
-      gap: 0.7rem;
-    }
-
-    .chapter-note {
-      font-size: 1.15rem;
-    }
-
-    .tracker {
-      left: 0.8rem;
-      bottom: 0.8rem;
-      padding: 0.45rem 0.65rem 0.5rem;
-    }
-
-    .tracker-ticks a {
-      width: 9px;
-      height: 13px;
+      gap: 1.8rem 1.2rem;
     }
 
     .print {
-      border-width: 4px;
-      box-shadow: 4px 4px 0 var(--edge-color);
+      box-shadow: 5px 5px 0 var(--block);
     }
   }
 
-  /* The flipbook button: an accent label under the tally */
-  .flip-open {
-    padding: 0.5rem 1.1rem 0.35rem;
-    border: none;
-    border-radius: 4px;
-    background: var(--accent-color);
-    color: var(--primary-color);
-    box-shadow: 4px 4px 0 var(--edge-color);
-    font-family: var(--font-accent);
-    font-size: 1.1rem;
-    letter-spacing: 0.02em;
-    cursor: pointer;
-    transform: rotate(-1.5deg);
-    transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
-  }
-
-  .flip-open::after {
-    content: " \203A";
-  }
-
-  .flip-open:hover,
-  .flip-open:focus-visible {
-    transform: rotate(0deg) scale(1.06);
-  }
-
-  .flip-open:focus-visible,
-  .flip-btn:focus-visible {
-    outline: 3px solid var(--accent-color);
-    outline-offset: 3px;
-  }
-
-  /* The flipbook overlay: one paper card in the middle, the day under it */
+  /* The flipbook: one piece at a time over the blurred page, the day under it */
   .flipbook {
     position: fixed;
     inset: 0;
@@ -917,7 +739,9 @@ const cameo = { sleep: zzz.length ? zzz : idle, wake, idle: idle.length ? idle :
     display: grid;
     place-items: center;
     padding: 1.5rem;
-    background: rgba(14, 13, 18, 0.88);
+    background: rgb(14 13 18 / 0.8);
+    backdrop-filter: blur(22px);
+    -webkit-backdrop-filter: blur(22px);
   }
 
   .flipbook[hidden] {
@@ -928,8 +752,8 @@ const cameo = { sleep: zzz.length ? zzz : idle, wake, idle: idle.length ? idle :
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 0.9rem;
-    width: min(72vmin, 460px);
+    gap: 1rem;
+    width: min(72vmin, 520px);
   }
 
   .flip-card {
@@ -937,11 +761,6 @@ const cameo = { sleep: zzz.length ? zzz : idle, wake, idle: idle.length ? idle :
     place-items: center;
     width: 100%;
     aspect-ratio: 1;
-    padding: 6px;
-    border-radius: 6px;
-    background: var(--text-color);
-    box-shadow: 8px 8px 0 var(--edge-color);
-    transform: rotate(var(--jitter, 0deg));
   }
 
   .flip-card :global(img) {
@@ -952,9 +771,9 @@ const cameo = { sleep: zzz.length ? zzz : idle, wake, idle: idle.length ? idle :
 
   .flip-progress {
     width: 100%;
-    height: 6px;
-    border-radius: 3px;
-    background: rgba(244, 240, 232, 0.15);
+    height: 4px;
+    border-radius: 999px;
+    background: rgb(244 240 232 / 0.15);
     overflow: hidden;
   }
 
@@ -962,52 +781,33 @@ const cameo = { sleep: zzz.length ? zzz : idle, wake, idle: idle.length ? idle :
     display: block;
     width: 0;
     height: 100%;
-    background: var(--accent-color);
+    background: var(--text-color);
   }
 
   .flip-day {
-    color: var(--text-color);
-    font-family: var(--font-accent);
-    font-size: 1.3rem;
-    letter-spacing: 0.02em;
+    margin: 0;
+    color: var(--muted);
+    font-size: 1.05rem;
   }
 
   .flip-day strong {
     display: inline-block;
     min-width: 2.2ch;
-    margin-left: 0.3rem;
-    color: var(--accent-color);
+    color: var(--text-color);
+    font-family: var(--font-accent);
     font-size: 2.2rem;
     font-weight: 400;
     font-variant-numeric: tabular-nums;
-  }
-
-  .flip-day span {
-    margin-left: 0.2rem;
-    opacity: 0.5;
+    text-align: center;
   }
 
   .flip-buttons {
     display: flex;
-    gap: 0.8rem;
+    gap: 0.6rem;
   }
 
-  .flip-btn {
-    padding: 0.35rem 0.9rem 0.2rem;
-    border: none;
-    border-radius: 4px;
-    background: var(--accent-color);
-    color: var(--primary-color);
-    box-shadow: 3px 3px 0 var(--edge-color);
-    font-family: var(--font-accent);
-    letter-spacing: 0.02em;
-    cursor: pointer;
-    transform: rotate(-2deg);
-  }
-
-  .flip-btn--close {
-    background: var(--text-color);
-    transform: rotate(1.5deg);
+  .flip-buttons [hidden] {
+    display: none;
   }
 
   /* The day-100 nap: the mascot sticker leaning on the card's bottom-right corner */
@@ -1019,8 +819,7 @@ const cameo = { sleep: zzz.length ? zzz : idle, wake, idle: idle.length ? idle :
     display: grid;
     width: 120px;
     filter: drop-shadow(2px 0 0 var(--text-color)) drop-shadow(-2px 0 0 var(--text-color))
-      drop-shadow(0 2px 0 var(--text-color)) drop-shadow(0 -2px 0 var(--text-color))
-      drop-shadow(3px 3px 0 var(--edge-color));
+      drop-shadow(0 2px 0 var(--text-color)) drop-shadow(0 -2px 0 var(--text-color));
     pointer-events: none;
   }
 
@@ -1039,12 +838,9 @@ const cameo = { sleep: zzz.length ? zzz : idle, wake, idle: idle.length ? idle :
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .flip-open,
-    .challenge-back,
-    .challenge-end,
     .print,
     .tracker,
-    .tracker-ticks a {
+    .tracker-ticks a::before {
       transition: none;
     }
   }

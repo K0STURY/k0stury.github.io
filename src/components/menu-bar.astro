@@ -1,0 +1,267 @@
+---
+// The site's menu bar, as on a Mac: menus on the left; on the right the time where
+// Kostur is, with what they're probably up to. Brings the About window with it.
+import getAllArt from "@api/art";
+import { contacts } from "src/site.config";
+import { blogEnabled } from "src/helpers/blog";
+import AboutWindow from "./about-window.astro";
+
+const ids = (await getAllArt()).map((art) => art.id);
+
+// An item is a link (href), does something (its data attributes), or both: does it on the home page
+// and links there from the others. null draws a line.
+type Item = { label: string; href?: string; data?: Record<string, string> } | null;
+const menus: { id: string; label: string; items: Item[] }[] = [
+  {
+    id: "kostur",
+    label: "Kostur",
+    items: [
+      { label: "Home", href: "/" },
+      { label: "About This Kostur", data: { "data-open-window": "about-window" } },
+      null,
+      { label: "Settings…", data: { "data-open-settings": "" } },
+    ],
+  },
+  {
+    id: "view",
+    label: "View",
+    items: [
+      { label: "All pieces", href: "/?show=All", data: { "data-show": "All" } },
+      { label: "Highlights", href: "/?show=Highlights", data: { "data-show": "Highlights" } },
+      null,
+      { label: "Board", href: "/board" },
+    ],
+  },
+  {
+    id: "go",
+    label: "Go",
+    items: [
+      { label: "Random piece", data: { "data-random-piece": ids.join() } },
+      null,
+      { label: "How I make art", href: "/process" },
+      { label: "100 days", href: "/100-days" },
+      { label: "Workshop", href: "/workshop" },
+      { label: "Chibi Quil", href: "/mascot" },
+      ...(blogEnabled ? [{ label: "Dev log", href: "/blog" }] : []),
+    ],
+  },
+  {
+    id: "contact",
+    label: "Contact",
+    items: contacts.filter((c) => c.link && c.name !== "Location").map((c) => ({ label: c.name, href: c.link })),
+  },
+];
+---
+
+<header class="menubar" transition:name="menu-bar" transition:animate="none">
+  {
+    menus.map((menu) => (
+      <button type="button" class:list={["menu-button", `menu-button--${menu.id}`]} popovertarget={`menu-${menu.id}`}>
+        {menu.label}
+      </button>
+    ))
+  }
+
+  <p class="now"><span class="now-status" data-now-status></span> <span data-now-time></span></p>
+</header>
+
+{
+  menus.map((menu) => (
+    <div class="menu" id={`menu-${menu.id}`} popover aria-label={menu.label}>
+      {menu.items.map((item) =>
+        !item ? (
+          <hr />
+        ) : item.href ? (
+          <a href={item.href} {...item.data} {...(item.href.startsWith("http") ? { target: "_blank", rel: "noopener noreferrer" } : {})}>
+            {item.label}
+          </a>
+        ) : (
+          <button type="button" {...item.data}>{item.label}</button>
+        ),
+      )}
+    </div>
+  ))
+}
+
+<AboutWindow />
+
+<script>
+  import { navigate } from "astro:transitions/client";
+
+  // What Kostur is probably doing, from each hour on (their time). Change these to fit your day.
+  const DAY: [number, string][] = [
+    [0, "drawing, it's peak art hours"],
+    [5, "asleep"],
+    [11, "on the first Red Bull"],
+    [13, "out and about"],
+    [19, "drawing, probably"],
+  ];
+  const clock = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Stockholm", hour: "2-digit", minute: "2-digit" });
+
+  function tick() {
+    const status = document.querySelector("[data-now-status]");
+    if (!status) return;
+    const time = clock.format(new Date());
+    const doing = DAY.filter(([from]) => from <= parseInt(time)).pop()![1];
+    status.textContent = `Kostur is ${doing}`;
+    document.querySelector("[data-now-time]")!.textContent = `${time} in Sweden`;
+  }
+  setInterval(tick, 10_000);
+
+  document.addEventListener("astro:page-load", () => {
+    const bar = document.querySelector<HTMLElement>(".menubar");
+    if (!bar) return;
+    tick();
+
+    // Menus open under their button; with one open, pointing at another switches to it
+    const buttons = [...bar.querySelectorAll<HTMLElement>("[popovertarget]")];
+    const menuOf = (button: HTMLElement) => document.getElementById(button.getAttribute("popovertarget")!)!;
+    buttons.forEach((button, i) => {
+      const menu = menuOf(button);
+      menu.addEventListener("beforetoggle", (e) => {
+        const opening = (e as ToggleEvent).newState === "open";
+        button.classList.toggle("is-open", opening);
+        if (opening) menu.style.left = `${button.offsetLeft}px`;
+      });
+      button.addEventListener("pointerenter", (e) => {
+        const other = buttons.some((b) => b !== button && menuOf(b).matches(":popover-open"));
+        if (other && e.pointerType === "mouse") menu.showPopover();
+      });
+      menu.addEventListener("click", (e) => (e.target as Element).closest("a, button") && menu.hidePopover());
+
+      // Arrow keys: up and down the menu, left and right between menus
+      const onKey = (e: KeyboardEvent) => {
+        if (!menu.matches(":popover-open")) return;
+        const items = [...menu.querySelectorAll<HTMLElement>("a, button")];
+        const at = items.indexOf(document.activeElement as HTMLElement);
+        const side = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+        const step = { ArrowUp: -1, ArrowDown: 1 }[e.key];
+        if (step) {
+          items[at < 0 ? (step > 0 ? 0 : items.length - 1) : (at + step + items.length) % items.length].focus();
+        } else if (side) {
+          const shown = buttons.filter((b) => b.offsetParent);
+          const next = shown[(shown.indexOf(button) + side + shown.length) % shown.length] ?? buttons[i];
+          menuOf(next).showPopover();
+          next.focus();
+        } else return;
+        e.preventDefault();
+      };
+      button.addEventListener("keydown", onKey);
+      menu.addEventListener("keydown", onKey);
+    });
+
+    document.querySelector<HTMLElement>("[data-random-piece]")?.addEventListener("click", (e) => {
+      const ids = (e.currentTarget as HTMLElement).dataset.randomPiece!.split(",");
+      const id = ids[Math.floor(Math.random() * ids.length)];
+      // Only these pages' viewers hold every piece; from the others it opens on the home page
+      if (document.querySelector("[data-gallery-grid], .board")) {
+        document.dispatchEvent(new CustomEvent("lightbox:open", { detail: { id: Number(id) } }));
+      } else navigate(`/?art=${id}`);
+    });
+  });
+</script>
+
+<style>
+  .menubar {
+    position: fixed;
+    inset: 0 0 auto;
+    z-index: 45;
+    display: flex;
+    align-items: center;
+    height: var(--menubar);
+    padding: 0 10px;
+    border-bottom: 1px solid rgb(244 240 232 / 0.07);
+    background: rgb(18 16 22 / 0.72);
+    backdrop-filter: blur(22px) saturate(1.8);
+    -webkit-backdrop-filter: blur(22px) saturate(1.8);
+    color: var(--text-color);
+    font-family: var(--ui-font);
+    font-size: 0.88rem;
+  }
+
+  .menu-button {
+    height: 26px;
+    padding: 0 11px;
+    border: none;
+    border-radius: 7px;
+    background: none;
+    color: var(--text-color);
+    font: inherit;
+    font-weight: 500;
+    cursor: default;
+  }
+
+  .menu-button--kostur {
+    font-weight: 700;
+  }
+
+  .menu-button:hover,
+  .menu-button.is-open {
+    background: rgb(244 240 232 / 0.14);
+  }
+
+  .now {
+    margin: 0 0 0 auto;
+    padding-right: 6px;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .now-status {
+    margin-right: 8px;
+    color: var(--muted);
+  }
+
+  .menu {
+    position: fixed;
+    inset: 38px auto auto 10px;
+    min-width: 210px;
+    margin: 0;
+    padding: 6px;
+    border: 1px solid rgb(244 240 232 / 0.12);
+    border-radius: 12px;
+    background: rgb(33 30 39 / 0.88);
+    color: var(--text-color);
+    box-shadow: 0 16px 44px rgb(0 0 0 / 0.5);
+    backdrop-filter: blur(30px) saturate(1.8);
+    -webkit-backdrop-filter: blur(30px) saturate(1.8);
+    font-size: 0.9rem;
+  }
+
+  .menu a,
+  .menu button {
+    display: block;
+    width: 100%;
+    padding: 6px 11px;
+    border: none;
+    border-radius: 7px;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    text-decoration: none;
+    cursor: default;
+  }
+
+  .menu a:hover,
+  .menu button:hover,
+  .menu a:focus-visible,
+  .menu button:focus-visible {
+    outline: none;
+    background: var(--text-color);
+    color: var(--primary-color);
+  }
+
+  .menu hr {
+    height: 1px;
+    margin: 6px 11px;
+    border: none;
+    background: rgb(244 240 232 / 0.1);
+  }
+
+  @media (max-width: 820px) {
+    .now-status {
+      display: none;
+    }
+  }
+</style>

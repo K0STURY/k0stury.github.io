@@ -1,0 +1,130 @@
+---
+// A Mac-style window: title bar with the three lights (the red one closes it), dragged by the bar.
+// Opened by anything with data-open-window="<id>". How it moves: src/scripts/mac-window.ts
+const { id, title, width = 420 } = Astro.props as { id: string; title: string; width?: number };
+---
+
+<dialog class="win" id={id} aria-labelledby={`${id}-title`} tabindex="-1" data-lenis-prevent style={`--win-width:${width}px`}>
+  <div class="win-bar">
+    <div class="win-lights">
+      <button type="button" class="win-close" data-close-window aria-label={`Close ${title}`}>
+        <svg width="8" height="8" viewBox="0 0 8 8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">
+          <path d="M1.5 1.5l5 5M6.5 1.5l-5 5"></path>
+        </svg>
+      </button>
+      <span aria-hidden="true"></span>
+      <span aria-hidden="true"></span>
+    </div>
+    <h2 class="win-title" id={`${id}-title`}>{title}</h2>
+  </div>
+  <slot />
+</dialog>
+
+<script>
+  import "../scripts/mac-window";
+</script>
+
+<style>
+  .win {
+    position: fixed;
+    inset: auto;
+    z-index: 60;
+    flex-direction: column;
+    width: min(var(--win-width), calc(100vw - 24px));
+    max-height: calc(100svh - 60px);
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    border: 1px solid rgb(244 240 232 / 0.12);
+    border-radius: 16px;
+    outline: none;
+    background: rgb(33 30 39 / 0.92);
+    color: var(--text-color);
+    box-shadow: 0 30px 80px rgb(0 0 0 / 0.55);
+    backdrop-filter: blur(30px) saturate(1.6);
+    -webkit-backdrop-filter: blur(30px) saturate(1.6);
+  }
+
+  .win[open] {
+    display: flex;
+  }
+
+  .win.is-front {
+    z-index: 61;
+  }
+
+  .win-bar {
+    position: relative;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 42px;
+    border-bottom: 1px solid rgb(244 240 232 / 0.07);
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  .win-bar:active {
+    cursor: grabbing;
+  }
+
+  .win-title {
+    margin: 0;
+    font-size: 0.9rem;
+    font-weight: 600;
+  }
+
+  .win-lights {
+    position: absolute;
+    left: 15px;
+    display: flex;
+    gap: 8px;
+  }
+
+  .win-lights > * {
+    width: 13px;
+    height: 13px;
+    border-radius: 50%;
+    background: rgb(244 240 232 / 0.18);
+  }
+
+  .win-close {
+    position: relative;
+    display: grid;
+    place-items: center;
+    padding: 0;
+    border: none;
+    color: transparent;
+    cursor: pointer;
+  }
+
+  .win-lights .win-close {
+    background: #ff5f57;
+  }
+
+  /* A light is small: the press target reaches past it */
+  .win-close::after {
+    content: "";
+    position: absolute;
+    inset: -11px -4px -11px -11px;
+  }
+
+  .win-close:hover,
+  .win-close:focus-visible {
+    color: rgb(60 0 0 / 0.75);
+  }
+
+  @media (max-width: 640px) {
+    .win {
+      inset: auto 12px 12px;
+      width: auto;
+    }
+
+    .win-bar {
+      cursor: default;
+    }
+  }
+</style>
