@@ -5,10 +5,10 @@
 // behind it like the spotlight, with its title underneath. `extras` adds what the old gallery's tiles
 // had: horns, ears or a hat on hover, "new" and "redraw" stamps, a like count (filled in by
 // src/scripts/gallery-filter.ts) and a sparkle on pieces with a vector. With a CUTOUT.png, hovering
-// instead turns the art into a plain backdrop and its character leaps out over the frame.
+// instead turns the art into a plain backdrop and its character grows out of it, over the frame.
 import type { Piece } from "src/helpers/pieces";
 import { quirkCounts } from "src/helpers/quirks";
-import { getCutout } from "src/helpers/cutouts";
+import { cutoutStart, getCutout } from "src/helpers/cutouts";
 import { HEART_PATH } from "src/helpers/likes";
 import "@styles/quirks.css";
 
@@ -92,7 +92,7 @@ const corner = extras && !figure ? p.quirkCorner : null;
         )
       }
     </button>
-    {figure && <img class="figure" src={figure.src} alt="" loading="lazy" decoding="async" />}
+    {figure && <img class="figure" style={{ "--start": cutoutStart(p.id, 1.33, 1.29) }} src={figure.src} alt="" loading="lazy" decoding="async" />}
   </div>
   {block && !bare && <p class="tile-caption" aria-hidden="true">{p.title}</p>}
 </div>
@@ -265,8 +265,10 @@ const corner = extras && !figure ? p.quirkCorner : null;
     transform: scale(1.04);
   }
 
-  /* Stepping out: a hard cut to a backdrop in the piece's colour, with the character springing up in
-     front of it, over the frame's top and sides. It's only cut off along the art's bottom edge. */
+  /* Stepping out: the art cuts to a backdrop in the piece's colour, with the character still exactly
+     where it was drawn (--start, see src/helpers/cutouts.ts); it grows from there out over the
+     frame's top and sides, and shrinks back into the art when you leave. It's only cut off along the
+     art's bottom edge. */
   .backdrop {
     position: absolute;
     inset: 8px;
@@ -276,31 +278,43 @@ const corner = extras && !figure ? p.quirkCorner : null;
     outline: 2px solid #111;
     outline-offset: -2px;
     visibility: hidden;
+    transition: visibility 0s 0.2s; /* stays until the character is back in place */
   }
 
   .figure {
     position: absolute;
-    bottom: 10px;
-    left: -13%;
-    width: 126%;
+    /* 1.33 by 1.29 times the art, which is the print minus its 8px paper edges */
+    bottom: 8px;
+    left: calc(50% - (100% - 16px) * 0.665);
+    width: calc((100% - 16px) * 1.33);
     max-width: none;
-    height: 122%;
+    height: calc((100% - 16px) * 1.29);
     object-fit: contain;
     object-position: 50% 100%;
     pointer-events: none;
     visibility: hidden;
-    transform: translate(-4px, 26%) scale(0.86);
+    /* Crooked with the print, about the art's middle (38.76% of this box up from its bottom) */
+    transform: translateY(-38.76%) rotate(var(--tilt, 0deg)) translateY(38.76%) var(--start, translate(-4px, 26%) scale(0.86));
     transform-origin: 50% 100%;
-    clip-path: inset(-60% -60% 0);
+    clip-path: inset(-60% -60% 2px);
+    transition:
+      transform 0.2s ease-in,
+      visibility 0s 0.2s;
+  }
+
+  .tile:has(.figure) {
+    transition: z-index 0s 0.2s;
   }
 
   .tile:has(.print:is(:hover, :focus-visible)) {
     z-index: 3; /* over its neighbours */
+    transition: none;
   }
 
   .print:is(:hover, :focus-visible) .backdrop,
   .print:is(:hover, :focus-visible) ~ .figure {
     visibility: visible;
+    transition: none;
   }
 
   .print:is(:hover, :focus-visible) ~ .figure {
@@ -312,6 +326,7 @@ const corner = extras && !figure ? p.quirkCorner : null;
   .print[style*="visibility: hidden"] ~ .figure,
   .print[style*="visibility: hidden"] .backdrop {
     visibility: hidden;
+    transition: none;
   }
 
   /* Small stamps on the print's corners, as on the old gallery's tiles */
@@ -378,6 +393,9 @@ const corner = extras && !figure ? p.quirkCorner : null;
   @media (prefers-reduced-motion: reduce) {
     .print,
     .quirk-pair,
+    .backdrop,
+    .figure,
+    .tile:has(.figure),
     .print:is(:hover, :focus-visible) ~ .figure,
     :global(.shelf--desk) .print {
       transition: none;
