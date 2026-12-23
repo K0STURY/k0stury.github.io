@@ -1,0 +1,20 @@
+---
+// The privacy note for the like button (what's stored: supabase/likes-one-per-ip.sql). It has to say
+// what's kept, why, for how long, and how to reach Kostur about it.
+import { contacts } from "src/site.config";
+const discord = contacts.find((c) => c.name === "Discord")?.link;
+---
+
+Liking a piece saves a scrambled copy of your IP address on Supabase, just to keep it to one like each. It stays until you unlike, which deletes it. Questions? <a href={discord} target="_blank" rel="noopener noreferrer">Message me on Discord</a>.
+
+<style>
+  a {
+    color: inherit;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+
+  a:hover {
+    color: var(--text-color);
+  }
+</style>

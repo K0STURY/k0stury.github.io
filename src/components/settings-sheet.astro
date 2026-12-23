@@ -1,6 +1,7 @@
 ---
 // The settings sheet, opened by anything with data-open-settings: who Kostur is, where to find them,
 // the site's other pages and its theme.
+import LikesNote from "./likes-note.astro";
 import ThemeToggler from "./theme-toggler.svelte";
 import { Image } from "astro:assets";
 import Avatar from "@assets/logo/avatar.png";
@@ -60,7 +61,7 @@ import { blogEnabled } from "src/helpers/blog";
     <ThemeToggler client:visible />
   </div>
 
-  <p class="sheet-note">Drawn in {tools.join(", ")}. Liking a piece stores a hashed copy of your IP address on Supabase, to keep it to one like per piece.</p>
+  <p class="sheet-note">Drawn in {tools.join(", ")}. <LikesNote /></p>
 </dialog>
 
 <script>

@@ -33,6 +33,7 @@ export type Job = {
   closest: number; // the closest the camera and the push in ever get, as a zoom
   show: (t: number) => View & { k: number }; // puts the run at video time t; says where the camera is, and the push in
   at: (t: number) => number; // the painting time at video time t
+  signal: AbortSignal; // aborted: stops, and throws
   onProgress: (share: number) => void;
 };
 
@@ -58,6 +59,11 @@ export async function makeVideo(job: Job): Promise<{ blob: Blob; type: "mp4" | "
   let url = "";
   let shown = ""; // the moment `art` shows: a frame just like the last (the hold, the teaser) reuses it
   for (let i = 0; i <= frames; i++) {
+    if (job.signal.aborted) {
+      URL.revokeObjectURL(url);
+      await output.cancel();
+      job.signal.throwIfAborted();
+    }
     const t = (i / fps) * 1000;
     const view = job.show(t);
     const moment = `${job.at(t)} ${view.s} ${view.x} ${view.y}`;

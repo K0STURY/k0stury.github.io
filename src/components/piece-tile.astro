@@ -110,6 +110,11 @@ const corner = extras && !figure ? p.quirkCorner : null;
 
   .tile-frame {
     position: relative;
+    /* Shoved by a character stepping out next to it (src/scripts/shove.ts): knocked off its feet */
+    transform-origin: 50% 100%;
+    transition:
+      translate 0.45s cubic-bezier(0.3, 1.9, 0.5, 1),
+      rotate 0.45s cubic-bezier(0.3, 1.9, 0.5, 1);
   }
 
   /* The art as paper prints, like everywhere else on the site */

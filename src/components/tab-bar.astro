@@ -7,6 +7,7 @@ const tabs = [
   { label: "100 days", href: "/100-days" },
   { label: "Workshop", href: "/workshop" },
   { label: "Quil", href: "/mascot" },
+  { label: "Games", href: "/games" },
 ];
 ---
 
@@ -81,6 +82,13 @@ const tabs = [
     .tabbar a {
       padding: 8px 11px;
       font-size: 0.85rem;
+    }
+  }
+
+  @media (max-width: 430px) {
+    .tabbar a {
+      padding: 8px 7px;
+      font-size: 0.8rem;
     }
   }
 

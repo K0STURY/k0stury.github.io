@@ -1,0 +1,40 @@
+---
+// /games: little games made out of the art. Add a card here for each new one, with the piece (by id)
+// for its picture.
+import BaseLayout from "@layouts/base-layout.astro";
+import PageStage from "@components/page-stage.astro";
+import ArtCards from "@components/art-cards.astro";
+
+const GAMES = [
+  { href: "/games/colour-match", name: "Colour match", text: "Mix a colour on the wheel, as close as you can. Side by side, or from memory.", art: 160 },
+  { href: "/games/gradient-sort", name: "Gradient sort", text: "A gradient got shuffled. Drag its colours back in order, before they all look the same.", art: 143 },
+];
+---
+
+<BaseLayout page={{ title: "Games · Kostur", description: "Little games made out of Kostur's art.", path: "games" }} tagline="play time.">
+  <article class="games">
+    <PageStage art={142}>
+      <h1>Games</h1>
+      <p class="games-intro">Little games made out of my art. Good for five minutes you should be spending on something else.</p>
+    </PageStage>
+    <ArtCards cards={GAMES} />
+  </article>
+</BaseLayout>
+
+<style>
+  .games {
+    --above: 5.75rem;
+
+    width: 100%;
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: var(--above) 1.5rem 3rem;
+  }
+
+  .games-intro {
+    max-width: 36ch;
+    margin: 0.9rem 0 0;
+    font-size: 1.1rem;
+    line-height: 1.5;
+  }
+</style>

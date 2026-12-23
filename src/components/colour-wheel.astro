@@ -1,0 +1,94 @@
+---
+// The tools' colour wheel: hue round the ring, saturation across the square, brightness up it.
+// Worked by setUpColourPicker (src/scripts/colour-picker.ts), which sets the variables it's drawn from.
+---
+
+<div class="wheel">
+  <div class="ring" data-ring role="slider" tabindex="0" aria-label="Hue" aria-valuemin="0" aria-valuemax="359"><span class="knob"></span></div>
+  <div class="shade" data-shade role="slider" tabindex="0" aria-label="Saturation and brightness" aria-valuemin="0" aria-valuemax="100"><span class="knob"></span></div>
+</div>
+
+<style>
+  .wheel {
+    position: relative;
+    width: min(100%, 100vh - 21rem);
+    min-width: min(100%, 17rem);
+    margin: 0 auto;
+    aspect-ratio: 1;
+  }
+
+  .ring {
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background: conic-gradient(#f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00);
+    box-shadow: 0 0 0 2px #111;
+    touch-action: none;
+    cursor: pointer;
+  }
+
+  /* The ring's hole, ruled in ink */
+  .ring::after {
+    content: "";
+    position: absolute;
+    inset: 12%;
+    border: 2px solid #111;
+    border-radius: 50%;
+    background: #211e27;
+  }
+
+  .shade {
+    position: absolute;
+    inset: 24.5%;
+    outline: 2px solid #111;
+    background:
+      linear-gradient(to top, #000, transparent),
+      linear-gradient(to right, #fff, transparent),
+      hsl(var(--hue) 100% 50%);
+    touch-action: none;
+    cursor: crosshair;
+  }
+
+  .knob {
+    position: absolute;
+    width: 26px;
+    height: 26px;
+    margin: -13px 0 0 -13px;
+    border: 3px solid #fff;
+    border-radius: 50%;
+    box-shadow:
+      0 0 0 2px #111,
+      inset 0 0 0 1px #111;
+    pointer-events: none;
+  }
+
+  .shade,
+  .knob {
+    transition: none; /* the site's colour fade would trail behind the wheel */
+  }
+
+  .ring .knob {
+    top: calc(50% - 44% * cos(var(--hue) * 1deg));
+    left: calc(50% + 44% * sin(var(--hue) * 1deg));
+    z-index: 1;
+    background: hsl(var(--hue) 100% 50%);
+  }
+
+  .shade .knob {
+    top: calc((1 - var(--v)) * 100%);
+    left: calc(var(--s) * 100%);
+    background: var(--picked);
+  }
+
+  .ring:focus-visible,
+  .shade:focus-visible {
+    outline: 3px solid var(--text-color);
+    outline-offset: 4px;
+  }
+
+  @media (max-width: 760px) {
+    .wheel {
+      width: min(100%, 24rem);
+    }
+  }
+</style>

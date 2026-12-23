@@ -34,6 +34,8 @@ export default defineConfig({
     format: "file"
   },
   vite: {
+    // A build empties this cache: with its own, it can't break a dev server that's running
+    cacheDir: process.argv.includes("build") ? "node_modules/.vite-build" : "node_modules/.vite",
     // sharp is a native, server-only module (src/helpers/art-panel.ts): never try to bundle it
     optimizeDeps: { exclude: ["sharp"] },
     ssr: { external: ["sharp"] },

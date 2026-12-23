@@ -3,20 +3,33 @@
 // it and save it as a video, in the art's own shape or a social one. Everything runs in the
 // browser: the file never leaves the computer.
 import BaseLayout from "@layouts/base-layout.astro";
+import PageStage from "@components/page-stage.astro";
 
 // "Try one of mine": the newest piece with a vector, fetched only when asked for
 const vectors = import.meta.glob<string>("../../assets/showcase/*/VECTOR.svg", { query: "?url", import: "default", eager: true });
 const newest = Object.entries(vectors).sort(([a], [b]) => parseInt(b.split("/").at(-2)!) - parseInt(a.split("/").at(-2)!))[0];
 const sample = newest && { url: newest[1], name: `piece-${newest[0].split("/").at(-2)}` };
+
+// One click each: how it paints. Set over the settings' defaults, by field name (the length and the look stay)
+const PRESETS: { name: string; set: Record<string, string | number | boolean> }[] = [
+  { name: "Painted", set: {} },
+  { name: "Poured", set: { style: "mix", ink: false, apart: false, rhythm: "even", atonce: 4 } },
+  { name: "Close-up", set: { zoom: 2 } },
+  { name: "Vector", set: { style: "vector", ink: false, rhythm: "even" } },
+  { name: "Splat", set: { style: "splat", ink: false, bounce: 0.14 } },
+  { name: "Loop", set: { style: "bloom", ink: false, ending: "rewind" } },
+];
 ---
 
-<BaseLayout page={{ title: "Draw out · Tools · Kostur", description: "Turn an SVG into a draw-out video.", path: "tools/draw-out", noindex: true }} tagline="handy stuff.">
+<BaseLayout page={{ title: "Draw out · Tools · Kostur", description: "Drop in an SVG, watch it paint itself in, and save it as a video. Free, and it all runs in your browser.", path: "tools/draw-out" }} tagline="handy stuff.">
   <article class="tool">
-    <a href="/tools" class="tool-back" data-astro-prefetch>Tools</a>
-    <h1 class="tool-title">Draw out</h1>
+    <PageStage art={172}>
+      <a href="/tools" class="tool-back pill-button pill-button--quiet" data-astro-prefetch>Tools</a>
+      <h1>Draw out</h1>
+    </PageStage>
 
     <div class="tool-grid">
-      <div class="tool-preview">
+      <div class="tool-preview glass-panel">
         <div class="stage" id="stage" data-empty>
           <div class="art-frame" id="art-frame">
             <div class="art-box" id="art-box"><div class="pins" id="pins"></div></div>
@@ -25,25 +38,33 @@ const sample = newest && { url: newest[1], name: `piece-${newest[0].split("/").a
           <div class="grain" id="grain"></div>
           <label class="stage-drop" for="file">
             <strong>Drop an SVG here</strong>
-            <span>or click to pick one</span>
+            <span>It paints itself in, shape by shape, and you save it as a video.</span>
+            <span>Your file never leaves your computer.</span>
           </label>
         </div>
-        <div class="actions">
-          <label class="btn btn--paper" for="file">Pick an SVG</label>
-          <input id="file" type="file" accept=".svg,image/svg+xml" hidden />
-          {sample && <button class="btn btn--paper" type="button" id="sample" data-url={sample.url} data-name={sample.name}>Try one of mine</button>}
-          <span class="actions-gap"></span>
+        <div class="timeline">
           <button class="btn" type="button" id="play" disabled>Play</button>
-          <button class="btn" type="button" id="save" disabled>Download video</button>
+          <input type="range" id="scrub" min="0" max="1" step="0.001" value="1" aria-label="Where in the video" disabled />
+          <output id="time">0:00</output>
         </div>
         <div class="progress" id="progress" hidden><span></span></div>
-        <p class="status" id="status" aria-live="polite">Pick an SVG to start.</p>
+        <div class="actions">
+          <input id="file" class="file" type="file" accept=".svg,image/svg+xml" aria-label="Pick an SVG" />
+          <label class="btn btn--pick" for="file">Pick an SVG</label>
+          {sample && <button class="btn" type="button" id="sample" data-url={sample.url} data-name={sample.name}>Try one of mine</button>}
+          <p class="status" id="status" aria-live="polite"></p>
+          <button class="btn btn--main" type="button" id="save" disabled>Download video</button>
+        </div>
       </div>
 
-      <form class="panel" id="panel" onsubmit="return false">
-        <div class="panel-side panel-side--left">
+      <form class="panel" id="panel" autocomplete="off" onsubmit="return false">
+        <div class="panel-side panel-side--left glass-panel">
           <fieldset>
-            <legend>Painting</legend>
+            <legend>How it paints</legend>
+            <div class="presets" id="presets">
+              {PRESETS.map((preset, i) => <button class="btn btn--small" type="button" aria-pressed={String(!i)} data-set={JSON.stringify(preset.set)}>{preset.name}</button>)}
+            </div>
+            <label>Video length <output id="length-out">20s</output><input type="range" name="length" min="5" max="90" step="1" value="20" /></label>
             <label>Style
               <select name="style">
                 <option value="brush" selected>Brush: painted in with broad strokes</option>
@@ -55,50 +76,43 @@ const sample = newest && { url: newest[1], name: `piece-${newest[0].split("/").a
               </select>
             </label>
             <label class="check"><input type="checkbox" name="ink" checked /> Ink the lines first</label>
-            <label class="check"><input type="checkbox" name="apart" checked /> Shading after its shape</label>
-            <label id="rhythm-row">Rhythm
-              <select name="rhythm">
-                <option value="human">Like a hand: bursts and pauses</option>
-                <option value="even">Even</option>
-              </select>
-            </label>
-            <label>Land on the beat <output id="bpm-out">off</output><input type="range" name="bpm" min="0" max="180" step="1" value="0" /></label>
-            <label>Shapes painting at once <output id="atonce-out">1</output><input type="range" name="atonce" min="0" max="8" step="1" value="1" /></label>
-            <label>Speed <output id="speed-out">1.0×</output><input type="range" name="speed" min="0.5" max="3" step="0.1" value="1" /></label>
-            <label id="split-row">Drip parts bigger than <output id="split-out">30%</output><input type="range" name="split" min="0.1" max="0.6" step="0.05" value="0.3" /></label>
-            <label>Bounce <output id="bounce-out">8%</output><input type="range" name="bounce" min="0" max="0.2" step="0.01" value="0.08" /></label>
-            <label class="check"><input type="checkbox" name="glint" checked /> Glint at the end</label>
+            <details>
+              <summary>More painting settings</summary>
+              <label class="check"><input type="checkbox" name="apart" checked /> Shading after its shape</label>
+              <label id="rhythm-row">Rhythm
+                <select name="rhythm">
+                  <option value="human">Like a hand: bursts and pauses</option>
+                  <option value="even">Even</option>
+                </select>
+              </label>
+              <label>Land on the beat <output id="bpm-out">off</output><input type="range" name="bpm" min="0" max="180" step="1" value="0" /></label>
+              <label>Shapes painting at once <output id="atonce-out">3</output><input type="range" name="atonce" min="0" max="8" step="1" value="3" /></label>
+              <label id="split-row">Drip parts bigger than <output id="split-out">30%</output><input type="range" name="split" min="0.1" max="0.6" step="0.05" value="0.3" /></label>
+              <label>Bounce <output id="bounce-out">8%</output><input type="range" name="bounce" min="0" max="0.2" step="0.01" value="0.08" /></label>
+              <label class="check"><input type="checkbox" name="glint" checked /> Glint at the end</label>
+            </details>
           </fieldset>
 
           <fieldset>
             <legend>Camera</legend>
             <label>Zoom in on the painting <output id="zoom-out">off</output><input type="range" name="zoom" min="1" max="3" step="0.05" value="1" /></label>
-            <label>Easing (moves, push in, rewind)
-              <select name="ease">
-                <option value="smooth" selected>Smooth: eases in and out</option>
-                <option value="gentle">Gentle: soft and floaty</option>
-                <option value="snappy">Snappy: lingers, then whips over</option>
-                <option value="glide">Glide: sets off fast, settles slow</option>
-                <option value="windup">Wind up: starts slow, lands hard</option>
-                <option value="overshoot">Overshoot: goes a touch past, settles back</option>
-                <option value="linear">Linear: steady, no easing</option>
-              </select>
-            </label>
             <div class="cam-only focus-row">
-              <button class="btn btn--paper btn--small" type="button" id="place" aria-pressed="false" disabled>Place focus points</button>
-              <button class="btn btn--paper btn--small" type="button" id="clear-focus" hidden>Clear</button>
+              <button class="btn btn--small" type="button" id="place" aria-pressed="false" disabled>Place focus points</button>
+              <button class="btn btn--small" type="button" id="clear-focus" hidden>Clear</button>
               <p class="hint">The camera goes to each point first and holds there. Click the piece to drop one, click a point to lift it.</p>
             </div>
-            <label class="cam-only">Hold on each point <output id="focushold-out">1.5s</output><input type="range" name="focushold" min="0.5" max="4" step="0.25" value="1.5" /></label>
-            <label class="cam-only">Each move takes <output id="travel-out">0.8s</output><input type="range" name="travel" min="0.3" max="2" step="0.1" value="0.8" /></label>
-            <label class="cam-only">Camera moves <output id="shots-out">auto</output><input type="range" name="shots" min="0" max="12" step="1" value="0" /></label>
-            <label class="cam-only">How much of the frame the parts fill <output id="fill-out">80%</output><input type="range" name="fill" min="0.4" max="1" step="0.05" value="0.8" /></label>
-            <label class="cam-only">Pull back at the end <output id="pull-out">1.3s</output><input type="range" name="pull" min="0.3" max="3" step="0.1" value="1.3" /></label>
+            <details class="cam-only">
+              <summary>More camera settings</summary>
+              <label>Hold on each point <output id="focushold-out">1.5s</output><input type="range" name="focushold" min="0.5" max="4" step="0.25" value="1.5" /></label>
+              <label>Each move takes <output id="travel-out">0.8s</output><input type="range" name="travel" min="0.3" max="2" step="0.1" value="0.8" /></label>
+              <label>Camera moves <output id="shots-out">auto</output><input type="range" name="shots" min="0" max="12" step="1" value="0" /></label>
+              <label>Parts fill the frame <output id="fill-out">80%</output><input type="range" name="fill" min="0.4" max="1" step="0.05" value="0.8" /></label>
+              <label>Pull back at the end <output id="pull-out">1.3s</output><input type="range" name="pull" min="0.3" max="3" step="0.1" value="1.3" /></label>
+            </details>
           </fieldset>
 
           <fieldset>
-            <legend>Story</legend>
-            <label>Flash the finished piece first <output id="teaser-out">off</output><input type="range" name="teaser" min="0" max="2" step="0.1" value="0" /></label>
+            <legend>Ending</legend>
             <label>Hold on the finished piece <output id="hold-out">1s</output><input type="range" name="hold" min="0" max="4" step="0.5" value="1" /></label>
             <label>Ending
               <select name="ending">
@@ -107,13 +121,29 @@ const sample = newest && { url: newest[1], name: `piece-${newest[0].split("/").a
               </select>
             </label>
             <label id="rewind-row">Rewind speed <output id="rewind-out">3×</output><input type="range" name="rewind" min="1" max="6" step="0.5" value="3" /></label>
+            <details>
+              <summary>More ending settings</summary>
+              <label>Flash the finished piece first <output id="teaser-out">off</output><input type="range" name="teaser" min="0" max="2" step="0.1" value="0" /></label>
+              <label>Push in at the end <output id="push-out">3%</output><input type="range" name="push" min="0" max="0.08" step="0.005" value="0.03" /></label>
+              <label>Easing (camera, push in, rewind)
+                <select name="ease">
+                  <option value="smooth" selected>Smooth: eases in and out</option>
+                  <option value="gentle">Gentle: soft and floaty</option>
+                  <option value="snappy">Snappy: lingers, then whips over</option>
+                  <option value="glide">Glide: sets off fast, settles slow</option>
+                  <option value="windup">Wind up: starts slow, lands hard</option>
+                  <option value="overshoot">Overshoot: goes a touch past, settles back</option>
+                  <option value="linear">Linear: steady, no easing</option>
+                </select>
+              </label>
+            </details>
           </fieldset>
         </div>
 
-        <div class="panel-side panel-side--right">
+        <div class="panel-side panel-side--right glass-panel">
           <fieldset>
-            <legend>Look</legend>
-            <label>Frame
+            <legend>Frame</legend>
+            <label>Shape
               <select name="ratio">
                 <option value="base">The art's own shape</option>
                 <option value="1:1">Square, 1:1</option>
@@ -124,14 +154,19 @@ const sample = newest && { url: newest[1], name: `piece-${newest[0].split("/").a
             </label>
             <label>Size <output id="size-out">fits</output><input type="range" name="size" min="0.5" max="4" step="0.01" value="1" /></label>
             <div class="size-presets">
-              <button class="btn btn--paper btn--small" type="button" data-size="fit">Fit</button>
-              <button class="btn btn--paper btn--small" type="button" data-size="fill">Fill</button>
+              <button class="btn btn--small" type="button" data-size="fit">Fit</button>
+              <button class="btn btn--small" type="button" data-size="fill">Fill</button>
             </div>
-            <label>Across <output id="panx-out">centre</output><input type="range" name="panx" min="-1" max="1" step="0.01" value="0" /></label>
-            <label>Up / down <output id="pany-out">centre</output><input type="range" name="pany" min="-1" max="1" step="0.01" value="0" /></label>
-            <p class="hint">Or drag the piece around in the preview. Double-click it to centre.</p>
-            <label class="check"><input type="checkbox" name="print" /> On a paper print</label>
-            <label id="tilt-row">Tilt <output id="tilt-out">-2°</output><input type="range" name="tilt" min="-8" max="8" step="0.5" value="-2" /></label>
+            <p class="hint">Drag the piece in the preview to move it. Double-click to centre it.</p>
+            <details>
+              <summary>Exact position</summary>
+              <label>Across <output id="panx-out">centre</output><input type="range" name="panx" min="-1" max="1" step="0.01" value="0" /></label>
+              <label>Up / down <output id="pany-out">centre</output><input type="range" name="pany" min="-1" max="1" step="0.01" value="0" /></label>
+            </details>
+          </fieldset>
+
+          <fieldset>
+            <legend>Look</legend>
             <label>Background
               <select name="bgmode">
                 <option value="solid">One colour</option>
@@ -142,13 +177,10 @@ const sample = newest && { url: newest[1], name: `piece-${newest[0].split("/").a
               <input type="color" name="bg" value="#1a1820" aria-label="Background colour" />
               <input type="color" name="bg2" value="#3a2f4a" aria-label="Gradient's bottom colour" />
             </div>
-          </fieldset>
-
-          <fieldset>
-            <legend>Finish</legend>
+            <label class="check"><input type="checkbox" name="print" /> On a paper print</label>
+            <label id="tilt-row">Tilt <output id="tilt-out">-2°</output><input type="range" name="tilt" min="-8" max="8" step="0.5" value="-2" /></label>
             <label>Grain <output id="grain-out">35%</output><input type="range" name="grain" min="0" max="1" step="0.05" value="0.35" /></label>
             <label>Vignette <output id="vignette-out">30%</output><input type="range" name="vignette" min="0" max="1" step="0.05" value="0.3" /></label>
-            <label>Push in at the end <output id="push-out">3%</output><input type="range" name="push" min="0" max="0.08" step="0.005" value="0.03" /></label>
           </fieldset>
 
           <fieldset>
@@ -159,7 +191,7 @@ const sample = newest && { url: newest[1], name: `piece-${newest[0].split("/").a
                 <option value="60">60</option>
               </select>
             </label>
-            <p class="length">Length: <output id="length">–</output></p>
+            <button class="btn btn--small reset" type="button" id="reset">Reset all settings</button>
           </fieldset>
         </div>
       </form>
@@ -170,7 +202,7 @@ const sample = newest && { url: newest[1], name: `piece-${newest[0].split("/").a
 <script>
   // The tool's page: the preview, the settings and the file. The camera's plan is in camera.ts, the
   // video in video.ts, the painting itself in src/helpers/draw-out.ts.
-  import { drawOut, viewBoxOf, type DrawOptions } from "src/helpers/draw-out";
+  import { NOT_DRAWN, SHAPES, drawOut, viewBoxOf, type DrawOptions } from "src/helpers/draw-out";
   import { EASES, cameraAt, clamp, planCamera, type CameraSettings, type Ease, type Point, type Shot, type View } from "src/scripts/draw-out-tool/camera";
   import { PRINT, makeVideo, noise, type Frame } from "src/scripts/draw-out-tool/video";
 
@@ -202,7 +234,7 @@ const sample = newest && { url: newest[1], name: `piece-${newest[0].split("/").a
   const LABELS: Record<string, (v: number) => string> = {
     bpm: (v) => (v ? `${v} bpm` : "off"),
     atonce: (v) => (v ? String(v) : "no limit"),
-    speed: (v) => `${v.toFixed(1)}×`,
+    length: (v) => `${v}s`,
     split: percent,
     bounce: (v) => (v ? percent(v) : "none"),
     zoom: (v) => (v > 1 ? `${v.toFixed(2)}×` : "off"),
@@ -221,8 +253,11 @@ const sample = newest && { url: newest[1], name: `piece-${newest[0].split("/").a
     vignette: percent,
     push: (v) => `${(v * 100).toFixed(1).replace(/\.0$/, "")}%`,
   };
-  // Settings that only change how it looks: the preview follows them, the video's length doesn't
-  const LOOK = new Set(["ratio", "size", "panx", "pany", "print", "tilt", "bgmode", "bg", "bg2", "grain", "vignette"]);
+  // Settings that only change how it looks: the preview follows them without playing again
+  const LOOK = new Set(["fps", "ratio", "size", "panx", "pany", "print", "tilt", "bgmode", "bg", "bg2", "grain", "vignette"]);
+  // Settings that show at the end: only the end plays again
+  const TAIL = new Set(["hold", "ending", "rewind", "push", "glint", "pull"]);
+  const clock = (ms: number) => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, "0")}`;
 
   document.addEventListener("astro:page-load", () => {
     const panel = document.getElementById("panel") as HTMLFormElement | null;
@@ -242,21 +277,28 @@ const sample = newest && { url: newest[1], name: `piece-${newest[0].split("/").a
     const saveBtn = byId<HTMLButtonElement>("save");
     const placeBtn = byId<HTMLButtonElement>("place");
     const clearBtn = byId<HTMLButtonElement>("clear-focus");
+    const scrub = byId<HTMLInputElement>("scrub");
+    const presets = [...byId("presets").querySelectorAll("button")];
     const field = (name: string) => panel.elements.namedItem(name) as HTMLInputElement;
     const num = (name: string) => +field(name).value;
     const text = (id: string, value: string) => (byId(id).textContent = value);
+    const say = (message: string, wrong = false) => ((status.textContent = message), status.classList.toggle("is-wrong", wrong));
+    const leaving = new AbortController(); // takes the window's listeners (and a video being made) along
+    const { signal } = leaving;
     byId("mascot")?.classList.add("is-away"); // it would sit on the buttons
     stage.style.setProperty("--noise", `url(${noise.toDataURL()})`);
 
     let svg: SVGSVGElement | null = null;
     let fileName = "draw-out";
-    let busy = false; // making a video
+    let making: AbortController | null = null; // a video being made; aborted to cancel it
+    let speed = 1; // worked out from the length asked for
+    let ownLength = false; // they've picked a length: a new piece keeps it
     let focus: Point[] = [];
     let placing = false; // dropping focus points
 
     const options = (): Partial<DrawOptions> => ({
       style: field("style").value as DrawOptions["style"],
-      speed: num("speed"),
+      speed,
       split: num("split"),
       bounce: num("bounce"),
       glint: field("glint").checked,
@@ -272,7 +314,7 @@ const sample = newest && { url: newest[1], name: `piece-${newest[0].split("/").a
       moves: num("shots"),
       fill: num("fill"),
       pull: num("pull") * 1000,
-      speed: num("speed"),
+      speed,
       focus,
       hold: num("focushold") * 1000,
       travel: num("travel") * 1000,
@@ -285,7 +327,9 @@ const sample = newest && { url: newest[1], name: `piece-${newest[0].split("/").a
     type Push = { start: number; end: number; amount: number };
     type Run = { anims: Animation[]; shots: Shot[]; push: Push; total: number; at: (t: number) => number };
     let run: Run | null = null;
-    let frameId = 0;
+    let frameId = 0; // the preview's next frame; 0 when it's not playing
+    let pos = 0; // where in the video the preview is, ms
+    let total = 0; // the video's length, ms
 
     const endOf = (anims: Animation[]) => Math.max(0, ...anims.map((a) => Number(a.effect!.getComputedTiming().endTime)));
     // The painting lasts until the animations are done, the camera's back on the whole piece and the push in's settled
@@ -340,33 +384,93 @@ const sample = newest && { url: newest[1], name: `piece-${newest[0].split("/").a
 
     /** Stops the run, if there is one, and puts the piece back as it is */
     function end() {
-      cancelAnimationFrame(frameId);
+      pause();
       run?.anims.forEach((a) => a.cancel());
       run = null;
       if (svg) svg.style.transform = "";
       artFrame.style.scale = "";
     }
 
-    function play() {
-      if (!svg || busy) return;
-      const r = begin();
-      const start = performance.now();
-      const tick = (now: number) => {
-        const t = Math.min(now - start, r.total);
-        show(r, t);
-        if (t < r.total) frameId = requestAnimationFrame(tick);
-      };
-      frameId = requestAnimationFrame(tick);
+    // ---- The preview: it plays, pauses and scrubs
+    function pause() {
+      cancelAnimationFrame(frameId);
+      frameId = 0;
+      playBtn.textContent = "Play";
     }
 
-    // How long the video will be, worked out without showing anything (made and cancelled in one go)
-    function measure() {
-      if (!svg) return;
-      const anims = drawOut(svg, undefined, options());
-      const shots = planCamera(anims, svg, camera());
+    function seek(t: number) {
+      pos = t;
+      show(run ?? begin(), t);
+      showTime();
+    }
+
+    function showTime() {
+      scrub.value = String(total ? pos / total : 1);
+      scrub.setAttribute("aria-valuetext", `${clock(pos)} of ${clock(total)}`);
+      text("time", `${clock(pos)} / ${clock(total)}`);
+    }
+
+    function play(from = pos >= total ? 0 : pos) {
+      if (!svg || making) return;
+      pause();
+      seek(from);
+      const start = performance.now() - from;
+      const tick = (now: number) => {
+        seek(clamp(now - start, 0, total));
+        if (pos < total) return void (frameId = requestAnimationFrame(tick));
+        pause();
+        if (field("ending").value === "rewind") end(); // rewound to nothing: show the piece again
+      };
+      frameId = requestAnimationFrame(tick);
+      playBtn.textContent = "Pause";
+    }
+
+    // The video's length at a painting speed, worked out without showing anything (made and
+    // cancelled in one go)
+    function lengthAt(at: number) {
+      speed = at;
+      const anims = drawOut(svg!, undefined, options());
+      const shots = planCamera(anims, svg!, camera());
       const paintEnd = paintEndOf(anims, shots, planPush(shots, anims));
       anims.forEach((a) => a.cancel());
-      text("length", `${(lengths(paintEnd).total / 1000).toFixed(1)}s`);
+      return lengths(paintEnd).total;
+    }
+
+    // Finds the speed that makes the video as long as asked. The painting scales with the speed, the
+    // holds don't: two tries tell them apart. The camera's plan can shift with the speed, so it's
+    // corrected a couple of times. (Very few or many shapes, or a beat, may not get there: the
+    // timeline shows the real length.)
+    function retime() {
+      if (!svg) return;
+      end();
+      const one = lengthAt(1);
+      const fixed = one - ((one - lengthAt(4)) * 4) / 3;
+      const target = num("length") * 1000;
+      total = one;
+      speed = 1;
+      for (let i = 0; i < 3 && Math.abs(total - target) > 200; i++) {
+        const painting = Math.max(0, total - fixed) * speed;
+        total = lengthAt(target > fixed ? clamp(painting / (target - fixed), 0.25, 12) : 12);
+      }
+      pos = total;
+      showTime();
+    }
+
+    // As long as its shapes want, within reason: a logo is quick, a full piece isn't a film
+    const naturalLength = () => (field("length").value = String(clamp(Math.round(lengthAt(1) / 1000), 5, 20)));
+
+    // After a change to the timing: work the length out again and show it. Waits for a pause in the
+    // changes, so dragging a slider doesn't do it at every step.
+    let settling = 0;
+    function replay(name?: string) {
+      clearTimeout(settling);
+      if (!svg || making) return;
+      settling = window.setTimeout(() => {
+        retime();
+        if (placing || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+        const rewind = field("ending").value === "rewind" ? total / 3 : 0;
+        play(name && TAIL.has(name) ? Math.max(0, total - rewind - num("hold") * 1000 - 3500) : 0);
+      }, 250);
     }
 
     // ---- The frame: the video's size, and where the art sits in it
@@ -433,9 +537,9 @@ const sample = newest && { url: newest[1], name: `piece-${newest[0].split("/").a
       placeBtn.setAttribute("aria-pressed", String(placing));
       placeBtn.textContent = placing ? "Done" : focus.length ? `Focus points: ${focus.length}` : "Place focus points";
       clearBtn.hidden = !focus.length;
-      measure();
+      replay();
     }
-    placeBtn.addEventListener("click", () => busy || setFocus(focus, !placing));
+    placeBtn.addEventListener("click", () => setFocus(focus, !placing));
     clearBtn.addEventListener("click", () => setFocus([]));
     holder.addEventListener("click", (event) => {
       if (!placing) return;
@@ -451,7 +555,7 @@ const sample = newest && { url: newest[1], name: `piece-${newest[0].split("/").a
     };
     let drag: { x: number; y: number; panx: number; pany: number } | null = null;
     stage.addEventListener("pointerdown", (event) => {
-      if (!svg || placing || busy || event.button !== 0) return;
+      if (!svg || placing || making || event.button !== 0) return;
       drag = { x: event.clientX, y: event.clientY, panx: num("panx"), pany: num("pany") };
       stage.setPointerCapture(event.pointerId);
       stage.classList.add("is-dragging");
@@ -476,9 +580,14 @@ const sample = newest && { url: newest[1], name: `piece-${newest[0].split("/").a
 
     // ---- Loading a piece
     function load(source: string, name: string) {
-      end();
+      if (making) return;
       const next = clean(source);
-      if (!next || !viewBoxOf(next).width) return void (status.textContent = "That doesn't look like an SVG I can read.");
+      // No viewBox, just a size: that's the viewBox
+      if (next && !next.viewBox.baseVal?.width && next.hasAttribute("width") && !/%/.test(`${next.getAttribute("width")}${next.getAttribute("height")}`))
+        next.setAttribute("viewBox", `0 0 ${next.width.baseVal.value} ${next.height.baseVal.value}`);
+      if (!next?.viewBox.baseVal?.width) return say("I can't read that file as an SVG. Try exporting it again.", true);
+      const hasShapes = [...next.querySelectorAll(SHAPES)].some((el) => !el.closest(NOT_DRAWN)); // before Draw out adds its own
+      end();
       next.removeAttribute("width");
       next.removeAttribute("height");
       holder.replaceChildren(next, pinLayer);
@@ -489,25 +598,39 @@ const sample = newest && { url: newest[1], name: `piece-${newest[0].split("/").a
       const vb = viewBoxOf(svg);
       const back = svg.querySelector("rect");
       if (back && back.width.baseVal.value >= vb.width && back.height.baseVal.value >= vb.height) field("bg").value = hex(getComputedStyle(back).fill);
+      if (!ownLength) naturalLength();
       // In a social frame it fills the frame, as when the frame's picked
       if (field("ratio").value !== "base") field("ratio").dispatchEvent(new Event("input", { bubbles: true }));
-      layout();
-      setFocus([], false); // a new piece: the old points don't fit it (measures too)
-      playBtn.disabled = saveBtn.disabled = placeBtn.disabled = false;
-      status.textContent = `${fileName} is ready.`;
+      playBtn.disabled = saveBtn.disabled = placeBtn.disabled = scrub.disabled = false;
+      refresh();
+      setFocus([], false); // a new piece: the old points don't fit it (plays it too)
+      if (hasShapes) say(`${fileName} is ready.`);
+      else say("There are no vector shapes in this one, just a picture or text, so it can't paint in shape by shape.", true);
     }
 
     async function readFile(file: File | undefined) {
-      if (!file) return;
-      if (file.size > MAX_BYTES) return void (status.textContent = `That file's over ${MAX_BYTES / 1024 / 1024} MB, too big for this.`);
+      if (!file || making) return;
+      if (!/\.svg$/i.test(file.name) && file.type !== "image/svg+xml") return say(`${file.name} isn't an SVG. Export your art as one from Affinity, Illustrator, Figma or Inkscape.`, true);
+      if (file.size > MAX_BYTES) return say(`That file's over ${MAX_BYTES / 1024 / 1024} MB, too big for this.`, true);
       load(await file.text(), file.name);
     }
 
     // ---- Saving the video
     async function save() {
-      if (!svg || busy) return;
-      busy = true;
-      playBtn.disabled = saveBtn.disabled = true;
+      if (making) return making.abort(), say("Cancelling…");
+      if (!svg) return;
+      clearTimeout(settling);
+      retime(); // a change may still be waiting for it
+      making = new AbortController();
+      // The settings are read as the video's made: they have to stay as they are
+      panel.inert = true;
+      playBtn.disabled = scrub.disabled = picker.disabled = true;
+      if (sample) sample.disabled = true;
+      saveBtn.textContent = "Cancel";
+      say("Making the video…");
+      saveBtn.classList.remove("btn--main");
+      status.setAttribute("aria-live", "off"); // not every percent read out
+      const started = performance.now();
       progress.hidden = false;
       const bar = progress.firstElementChild as HTMLElement;
       const f = frame();
@@ -530,22 +653,32 @@ const sample = newest && { url: newest[1], name: `piece-${newest[0].split("/").a
           closest: Math.max(1, ...r.shots.map((s) => s.s)) * (1 + r.push.amount),
           show: (t) => show(r, t),
           at: r.at,
+          signal: making.signal,
           onProgress: (share) => {
             bar.style.width = `${share * 100}%`;
-            status.textContent = `Making the video… ${Math.round(share * 100)}%`;
+            const left = Math.ceil(((performance.now() - started) * (1 - share)) / share / 5000) * 5;
+            say(`Making the video… ${Math.round(share * 100)}%${share > 0.05 && left ? `, about ${left}s left` : ""}`);
           },
         });
         const link = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: `${fileName}-${field("ratio").value.replace(":", "x")}.${type}` });
         link.click();
         setTimeout(() => URL.revokeObjectURL(link.href), 60000);
-        status.textContent = `Saved ${link.download} (${f.w}×${f.h}, ${(r.total / 1000).toFixed(1)}s).`;
+        status.setAttribute("aria-live", "polite");
+        say(`Saved ${link.download} (${f.w}×${f.h}, ${(r.total / 1000).toFixed(1)}s).`);
       } catch (error) {
-        status.textContent = error instanceof Error ? error.message : "Something went wrong making the video.";
+        status.setAttribute("aria-live", "polite");
+        if (making.signal.aborted) say("Cancelled.");
+        else say(error instanceof Error ? error.message : "Something went wrong making the video.", true);
       } finally {
         end();
-        busy = false;
-        playBtn.disabled = saveBtn.disabled = false;
+        making = null;
+        panel.inert = false;
+        playBtn.disabled = scrub.disabled = picker.disabled = false;
+        if (sample) sample.disabled = false;
+        saveBtn.textContent = "Download video";
+        saveBtn.classList.add("btn--main");
         progress.hidden = true;
+        bar.style.width = "0";
       }
     }
 
@@ -572,72 +705,121 @@ const sample = newest && { url: newest[1], name: `piece-${newest[0].split("/").a
       byId("tilt-row").hidden = !field("print").checked;
 
       layout();
-      if (!busy && (!name || !LOOK.has(name))) measure();
+      if (name === "length") ownLength = true;
+      if (!name || LOOK.has(name)) return;
+      if (name !== "length") presets.forEach((button) => button.setAttribute("aria-pressed", "false")); // their own mix now
+      replay(name);
     }
 
+    // A preset: every setting for the painting back to its default, then the preset's own over it
+    const defaults = new FormData(panel);
+    const toDefault = (el: HTMLInputElement) => (el.type === "checkbox" ? (el.checked = defaults.has(el.name)) : (el.value = String(defaults.get(el.name))));
+    presets.forEach((button) =>
+      button.addEventListener("click", () => {
+        const set = JSON.parse(button.dataset.set!) as Record<string, string | number | boolean>;
+        for (const el of [...panel.elements] as HTMLInputElement[]) if (el.name && el.name !== "length" && !LOOK.has(el.name)) toDefault(el);
+        for (const [name, value] of Object.entries(set)) typeof value === "boolean" ? (field(name).checked = value) : (field(name).value = String(value));
+        presets.forEach((other) => other.setAttribute("aria-pressed", String(other === button)));
+        refresh();
+        replay();
+      }),
+    );
+    byId("reset").addEventListener("click", () => {
+      for (const el of [...panel.elements] as HTMLInputElement[]) if (el.name) toDefault(el);
+      ownLength = false;
+      if (svg) naturalLength();
+      presets.forEach((button, i) => button.setAttribute("aria-pressed", String(!i)));
+      refresh();
+      setFocus([], false);
+    });
+
     // ---- Wiring up
+    const picker = byId<HTMLInputElement>("file");
+    const sample = document.getElementById("sample") as HTMLButtonElement | null;
     panel.addEventListener("input", refresh);
     refresh();
     new ResizeObserver(() => layout()).observe(stage);
-    const picker = byId<HTMLInputElement>("file");
-    picker.addEventListener("change", () => readFile(picker.files?.[0]));
-    stage.addEventListener("dragover", (event) => (event.preventDefault(), stage.classList.add("is-over")));
-    stage.addEventListener("dragleave", () => stage.classList.remove("is-over"));
-    stage.addEventListener("drop", (event) => {
-      event.preventDefault();
-      stage.classList.remove("is-over");
-      readFile(event.dataTransfer?.files[0]);
+    picker.addEventListener("change", () => {
+      readFile(picker.files?.[0]);
+      picker.value = ""; // so the same file, saved again, can be picked again
     });
-    const sample = document.getElementById("sample") as HTMLButtonElement | null;
+    // Dropped anywhere on the page: missing the frame would have the browser leave for the file
+    const carriesFile = (event: DragEvent) => !!event.dataTransfer?.types.includes("Files");
+    window.addEventListener("dragover", (event) => carriesFile(event) && (event.preventDefault(), stage.classList.toggle("is-over", !making)), { signal });
+    window.addEventListener("dragleave", (event) => event.relatedTarget || stage.classList.remove("is-over"), { signal });
+    window.addEventListener(
+      "drop",
+      (event) => {
+        if (!carriesFile(event)) return;
+        event.preventDefault();
+        stage.classList.remove("is-over");
+        readFile(event.dataTransfer?.files[0]);
+      },
+      { signal },
+    );
+    window.addEventListener("beforeunload", (event) => making && event.preventDefault(), { signal });
     sample?.addEventListener("click", async () => {
-      const res = await fetch(sample.dataset.url!).catch(() => null);
-      if (res?.ok) load(await res.text(), sample.dataset.name!);
-      else status.textContent = "Couldn't fetch that one.";
+      sample.disabled = true;
+      say("Fetching one…");
+      const source = await fetch(sample.dataset.url!).then((res) => (res.ok ? res.text() : null)).catch(() => null);
+      sample.disabled = false;
+      if (source) load(source, sample.dataset.name!);
+      else say("Couldn't fetch that one. Try again in a moment.", true);
     });
-    playBtn.addEventListener("click", play);
+    playBtn.addEventListener("click", () => (frameId ? pause() : play()));
+    scrub.addEventListener("input", () => {
+      pause();
+      seek(+scrub.value * total);
+    });
     saveBtn.addEventListener("click", save);
-    document.addEventListener("astro:before-swap", end, { once: true });
+    document.addEventListener(
+      "astro:before-swap",
+      () => {
+        clearTimeout(settling);
+        making?.abort();
+        leaving.abort();
+        end();
+      },
+      { once: true },
+    );
   }
 </script>
 
 <style>
   .tool {
+    --above: 3.9rem;
+
     width: 100%;
     max-width: 1520px;
     margin: 0 auto;
-    padding: 6.5rem 1.5rem 3rem;
+    padding: var(--above) 1.5rem 3rem;
+  }
+
+  /* A short top, so the bench is on screen straight away; the scene's slant runs on behind it */
+  .tool > :global(.page-stage) {
+    display: flex;
+    align-items: center;
+    gap: 1.25rem;
+    margin-bottom: 1rem;
+    padding: 0;
+  }
+
+  .tool > :global(.page-stage > .scene) {
+    bottom: calc(-4.4vw - 6rem);
+  }
+
+  .tool > :global(.page-stage > h1) {
+    font-size: clamp(2rem, 4.5vw, 3.2rem);
   }
 
   .tool-back {
-    display: inline-block;
-    padding: 0.35rem 0.85rem 0.2rem;
-    border-radius: 4px;
-    background: var(--text-color);
-    color: var(--primary-color);
-    box-shadow: 3px 3px 0 var(--edge-color);
-    font-family: var(--font-accent);
-    text-decoration: none;
-    transform: rotate(-2deg);
+    flex-shrink: 0;
   }
 
   .tool-back::before {
     content: "‹ ";
   }
 
-  .tool-title {
-    display: inline-block;
-    margin: 1.5rem 0 2rem;
-    padding: 0.7rem 1.2rem 0.8rem;
-    border-radius: 6px;
-    background: var(--accent-color);
-    color: var(--primary-color);
-    box-shadow: 5px 5px 0 var(--edge-color);
-    font-family: var(--font-accent);
-    font-size: clamp(2rem, 5vw, 2.9rem);
-    font-weight: 400;
-    line-height: 1;
-    transform: rotate(-1.5deg);
-  }
 
   /* Settings either side of the preview, so less of them is below the fold */
   .tool-grid {
@@ -664,16 +846,13 @@ const sample = newest && { url: newest[1], name: `piece-${newest[0].split("/").a
   .tool-preview {
     grid-area: preview;
     position: sticky;
-    top: 5.5rem;
+    top: 3.4rem;
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 0.8rem;
-    padding: 12px;
-    color: var(--primary-color);
-    border-radius: 6px;
-    background: #fbfaf6;
-    box-shadow: 6px 6px 0 var(--edge-color);
+    gap: 0.9rem;
+    padding: 1rem;
+    color: var(--text-color);
   }
 
   .stage {
@@ -681,9 +860,10 @@ const sample = newest && { url: newest[1], name: `piece-${newest[0].split("/").a
 
     position: relative;
     overflow: hidden;
-    width: min(100%, calc((100vh - 13rem) * var(--ratio)));
+    /* As tall as fits with the buttons, clear of the menu bar and the tab bar */
+    width: min(100%, calc((100vh - 23rem) * var(--ratio)));
     aspect-ratio: var(--ratio);
-    border-radius: 3px;
+    outline: 2px solid #111; /* ruled in ink, like the gallery's prints */
     background: #1a1820;
   }
 
@@ -717,6 +897,17 @@ const sample = newest && { url: newest[1], name: `piece-${newest[0].split("/").a
     display: block;
   }
 
+  /* Nothing loaded: just the two ways to start */
+  .stage[data-empty] ~ .timeline,
+  .stage[data-empty] ~ .actions #save {
+    display: none;
+  }
+
+  .stage[data-empty] ~ .actions .btn--pick {
+    background: var(--text-color);
+    color: var(--primary-color);
+  }
+
   .stage:not([data-empty]) {
     cursor: grab;
   }
@@ -729,10 +920,76 @@ const sample = newest && { url: newest[1], name: `piece-${newest[0].split("/").a
     cursor: crosshair;
   }
 
+  .presets,
   .size-presets {
     display: flex;
+    flex-wrap: wrap;
     gap: 0.5rem;
+  }
+
+  .size-presets {
     margin-top: -0.3rem;
+  }
+
+  .reset {
+    align-self: flex-start;
+  }
+
+  /* The finer settings, folded away */
+  .panel details > * + * {
+    margin-top: 0.95rem;
+  }
+
+  .panel summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-radius: 6px;
+    color: var(--muted);
+    font-size: 0.9rem;
+    font-weight: 500;
+    list-style: none;
+    cursor: pointer;
+  }
+
+  .panel summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .panel summary::after {
+    content: "";
+    width: 0.5rem;
+    height: 0.5rem;
+    margin-right: 0.35rem;
+    border: solid currentColor;
+    border-width: 0 2px 2px 0;
+    transform: translateY(-2px) rotate(45deg);
+  }
+
+  .panel details[open] > summary::after {
+    transform: translateY(2px) rotate(-135deg);
+  }
+
+  .panel summary:hover {
+    color: var(--text-color);
+  }
+
+  .panel[inert] .panel-side {
+    opacity: 0.5;
+  }
+
+  /* Off screen, but there for the keyboard; its label shows the focus */
+  .file {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .file:disabled + .btn {
+    opacity: 0.4;
+    pointer-events: none;
   }
 
   .pins :global(button) {
@@ -742,13 +999,13 @@ const sample = newest && { url: newest[1], name: `piece-${newest[0].split("/").a
     width: 1.9rem;
     height: 1.9rem;
     margin: -0.95rem 0 0 -0.95rem;
-    border: 3px solid var(--primary-color);
+    border: 2px solid #111;
     border-radius: 50%;
-    background: var(--accent-color);
+    background: var(--text-color);
     color: var(--primary-color);
-    box-shadow: 2px 2px 0 var(--edge-color);
-    font-family: var(--font-accent);
-    font-size: 1rem;
+    box-shadow: 0 3px 10px rgb(0 0 0 / 0.45);
+    font-size: 0.9rem;
+    font-weight: 700;
     line-height: 1;
     pointer-events: auto;
     cursor: pointer;
@@ -799,6 +1056,7 @@ const sample = newest && { url: newest[1], name: `piece-${newest[0].split("/").a
     75% { transform: translate(-3%, -4%); }
   }
 
+  /* Empty: a toned page, waiting */
   .stage-drop {
     position: absolute;
     inset: 0;
@@ -806,21 +1064,28 @@ const sample = newest && { url: newest[1], name: `piece-${newest[0].split("/").a
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 0.3rem;
-    border: 3px dashed rgba(244, 240, 232, 0.35);
-    border-radius: 3px;
+    gap: 0.4rem;
+    background:
+      radial-gradient(circle, rgb(244 240 232 / 0.09) 1.5px, transparent 2px) 0 0 / 10px 10px,
+      linear-gradient(112deg, #2a2632 46%, #211e28 46%);
     color: var(--text-color);
     font-family: var(--font-accent);
-    font-size: 1.3rem;
+    font-size: 1.7rem;
     text-align: center;
     cursor: pointer;
   }
 
+  .stage-drop strong {
+    font-weight: 400;
+  }
+
   .stage-drop span {
-    font-family: system-ui, sans-serif;
+    max-width: 24rem;
+    text-wrap: balance;
+    padding: 0 1rem;
+    color: var(--muted);
+    font-family: var(--ui-font);
     font-size: 0.95rem;
-    font-weight: 600;
-    opacity: 0.7;
   }
 
   .stage[data-empty] .stage-drop,
@@ -829,27 +1094,25 @@ const sample = newest && { url: newest[1], name: `piece-${newest[0].split("/").a
   }
 
   .stage.is-over .stage-drop {
-    border-color: var(--accent-color);
-    background: color-mix(in srgb, var(--accent-color) 18%, transparent);
+    background: color-mix(in srgb, var(--accent-color) 38%, transparent);
   }
 
   .panel-side {
     display: flex;
     flex-direction: column;
-    gap: 1.1rem;
-    padding: 1.2rem;
-    border-radius: 6px;
-    background: #fbfaf6;
-    box-shadow: 6px 6px 0 var(--edge-color);
-    color: var(--primary-color);
+    gap: 1.3rem;
+    min-width: 0;
+    padding: 1.35rem 1.25rem;
+    color: var(--text-color);
   }
 
   .panel fieldset {
     display: flex;
     flex-direction: column;
-    gap: 0.75rem;
-    padding-top: 0.9rem;
-    border-top: 2px dashed rgba(26, 24, 32, 0.2);
+    gap: 0.95rem;
+    min-width: 0;
+    padding-top: 1.3rem;
+    border-top: 1px solid rgb(244 240 232 / 0.1);
   }
 
   .panel fieldset:first-child {
@@ -868,16 +1131,17 @@ const sample = newest && { url: newest[1], name: `piece-${newest[0].split("/").a
   }
 
   .hint {
-    font-size: 0.8rem;
-    font-weight: 600;
-    opacity: 0.65;
+    color: var(--muted);
+    font-size: 0.82rem;
+    line-height: 1.45;
   }
 
   .panel legend {
     float: left;
-    margin-bottom: 0.2rem;
+    margin-bottom: 0.1rem;
     font-family: var(--font-accent);
-    font-size: 1.2rem;
+    font-size: 1.45rem;
+    line-height: 1.1;
   }
 
   .panel label {
@@ -885,9 +1149,9 @@ const sample = newest && { url: newest[1], name: `piece-${newest[0].split("/").a
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 0.35rem 0.6rem;
+    gap: 0.55rem 0.6rem;
     font-size: 0.9rem;
-    font-weight: 700;
+    font-weight: 500;
   }
 
   .panel label[hidden] {
@@ -895,8 +1159,8 @@ const sample = newest && { url: newest[1], name: `piece-${newest[0].split("/").a
   }
 
   .panel output {
-    font-family: var(--font-accent);
-    font-weight: 400;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
   }
 
   .panel input[type="range"],
@@ -904,112 +1168,211 @@ const sample = newest && { url: newest[1], name: `piece-${newest[0].split("/").a
     flex-basis: 100%;
     min-width: 0;
     width: 100%; /* long option text would push a select past the card */
-    accent-color: var(--accent-color);
+  }
+
+  /* The sliders, switches and pickers, as in the workshop */
+  .tool-grid input[type="range"] {
+    height: 6px;
+    margin: 0.35rem 0;
+    border-radius: 999px;
+    background: rgb(244 240 232 / 0.18);
+    appearance: none;
+    -webkit-appearance: none;
+    cursor: pointer;
+  }
+
+  .tool-grid input[type="range"]::-webkit-slider-thumb {
+    width: 20px;
+    height: 20px;
+    border: none;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 1px 5px rgb(0 0 0 / 0.5);
+    appearance: none;
+    -webkit-appearance: none;
+  }
+
+  .tool-grid input[type="range"]::-moz-range-thumb {
+    width: 20px;
+    height: 20px;
+    border: none;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 1px 5px rgb(0 0 0 / 0.5);
   }
 
   .panel select {
-    padding: 0.4rem 0.5rem;
-    border: 2px solid rgba(26, 24, 32, 0.25);
-    border-radius: 6px;
-    background: white;
-    font-weight: 600;
+    padding: 9px 34px 9px 15px;
+    border: none;
+    border-radius: 999px;
+    background: rgb(244 240 232 / 0.11)
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23f4f0e8' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E")
+      right 13px center / 13px no-repeat;
+    color: var(--text-color);
+    font: inherit;
+    text-overflow: ellipsis;
+    appearance: none;
+    -webkit-appearance: none;
+    cursor: pointer;
   }
 
+  .panel select:hover {
+    background-color: rgb(244 240 232 / 0.2);
+  }
+
+  /* The open list is the browser's own */
+  .panel option {
+    background: #211e27;
+    color: #f4f0e8;
+  }
+
+  /* The label's text on the left, its switch on the right */
   .panel .check {
-    justify-content: flex-start;
+    flex-direction: row-reverse;
+    flex-wrap: nowrap;
+    cursor: pointer;
   }
 
   .panel input[type="checkbox"] {
-    width: 1.1rem;
-    height: 1.1rem;
-    accent-color: var(--accent-color);
+    flex-shrink: 0;
+    width: 44px;
+    height: 26px;
+    border-radius: 999px;
+    background: radial-gradient(circle, #fff 10px, transparent 10.5px) -9px 50% / 44px 26px no-repeat rgb(244 240 232 / 0.18);
+    appearance: none;
+    -webkit-appearance: none;
+    cursor: pointer;
+    transition:
+      background-position 0.2s ease,
+      background-color 0.2s ease;
+  }
+
+  .panel input[type="checkbox"]:checked {
+    background-color: var(--accent-color);
+    background-position: 9px 50%;
   }
 
   .colors {
     display: flex;
-    gap: 0.5rem;
+    gap: 0.7rem;
   }
 
   .panel input[type="color"] {
-    width: 3rem;
-    height: 2rem;
-    border: 2px solid rgba(26, 24, 32, 0.25);
-    border-radius: 6px;
+    width: 2.6rem;
+    height: 2.6rem;
+    padding: 0;
+    overflow: hidden;
+    border: none;
+    border-radius: 50%;
     background: none;
+    box-shadow: 0 0 0 1.5px rgb(244 240 232 / 0.28);
+    cursor: pointer;
+  }
+
+  .panel input[type="color"]::-webkit-color-swatch-wrapper {
+    padding: 0;
+  }
+
+  .panel input[type="color"]::-webkit-color-swatch {
+    border: none;
   }
 
   .panel input[type="color"][hidden] {
     display: none;
   }
 
-  .length {
-    font-size: 0.9rem;
-    font-weight: 700;
+  .timeline {
+    display: flex;
+    align-items: center;
+    align-self: stretch;
+    gap: 0.9rem;
   }
 
-  /* Under the preview: what to paint on the left, play and save on the right */
+  .timeline .btn {
+    min-width: 5rem; /* Play and Pause the same */
+  }
+
+  .timeline input {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .timeline output {
+    color: var(--muted);
+    font-size: 0.9rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Under the timeline: what to paint on the left, save on the right */
   .actions {
     display: flex;
     flex-wrap: wrap;
+    align-items: center;
     align-self: stretch;
     gap: 0.6rem;
   }
 
-  .actions-gap {
-    flex: 1;
-  }
-
   .btn {
-    padding: 0.55rem 1.1rem 0.4rem;
+    padding: 9px 17px;
+    border: none;
     border-radius: 999px;
-    background: var(--accent-color);
-    color: var(--primary-color);
-    box-shadow: 3px 3px 0 var(--edge-color);
-    font-family: var(--font-accent);
-    font-size: 1.05rem;
+    background: rgb(244 240 232 / 0.11);
+    color: var(--text-color);
+    font: inherit;
+    font-size: 0.93rem;
+    font-weight: 600;
+    white-space: nowrap;
     cursor: pointer;
-    transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+    transition: background-color 0.2s ease;
   }
 
   .btn:hover:not(:disabled) {
-    transform: rotate(-2deg) scale(1.05);
+    background: rgb(244 240 232 / 0.2);
   }
 
   .btn:disabled {
-    opacity: 0.5;
+    opacity: 0.4;
     cursor: default;
   }
 
-  .btn--paper {
-    background: white;
-    border: 2px solid rgba(26, 24, 32, 0.2);
+  .btn--main,
+  .btn[aria-pressed="true"] {
+    background: var(--text-color);
+    color: var(--primary-color);
+  }
+
+  .btn--main:hover:not(:disabled),
+  .btn[aria-pressed="true"]:hover:not(:disabled) {
+    background: #fff;
   }
 
   .btn--small {
-    padding: 0.4rem 0.85rem 0.3rem;
-    font-size: 0.95rem;
-  }
-
-  .btn[aria-pressed="true"] {
-    background: var(--accent-color);
+    padding: 7px 14px;
+    font-size: 0.86rem;
   }
 
   .btn[hidden] {
     display: none;
   }
 
-  .tool-back:focus-visible,
   .btn:focus-visible,
+  .file:focus-visible + .btn,
+  .timeline input:focus-visible,
+  .panel summary:focus-visible,
+  .panel :is(input, select):focus-visible,
   .stage-drop:focus-visible {
     outline: 3px solid var(--accent-color);
     outline-offset: 3px;
   }
 
+  /* In the gap under the preview, so nothing moves when it comes up */
   .progress {
     height: 8px;
+    margin: -0.65rem 0 -0.75rem;
     overflow: hidden;
+    align-self: stretch;
     border-radius: 999px;
-    background: rgba(26, 24, 32, 0.12);
+    background: rgb(244 240 232 / 0.14);
   }
 
   .progress span {
@@ -1019,10 +1382,16 @@ const sample = newest && { url: newest[1], name: `piece-${newest[0].split("/").a
     background: var(--accent-color);
   }
 
-  .status {
-    font-size: 0.9rem;
+  .status.is-wrong {
+    color: var(--text-color);
     font-weight: 600;
-    opacity: 0.75;
+  }
+
+  .status {
+    flex: 1 1 9rem;
+    text-align: center;
+    color: var(--muted);
+    font-size: 0.9rem;
   }
 
   @media (max-width: 1180px) {
@@ -1038,12 +1407,23 @@ const sample = newest && { url: newest[1], name: `piece-${newest[0].split("/").a
       grid-template-areas: "preview" "left" "right";
     }
 
+    /* Stays in view here too, smaller: a setting's no use if you can't see what it does */
     .tool-preview {
-      position: static;
+      top: 2.6rem;
+      z-index: 2;
+      gap: 0.7rem;
+      padding: 0.7rem;
     }
 
     .stage {
-      width: min(100%, calc(70vh * var(--ratio)));
+      width: min(100%, calc(34vh * var(--ratio)));
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .btn,
+    .panel input[type="checkbox"] {
+      transition: none;
     }
   }
 </style>

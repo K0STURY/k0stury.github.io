@@ -1,0 +1,103 @@
+---
+// Cards that lead to the tools or the games: each with a piece for its picture, cut on the site's slant.
+import getAllArt from "@api/art";
+import { getArtImages } from "src/helpers/art-images";
+import { getArtColorInfo } from "src/helpers/art-color";
+
+interface Props {
+  cards: { href: string; name: string; text: string; art: number }[]; // art: the piece, by id
+}
+const { cards } = Astro.props;
+const arts = await getAllArt();
+const colors = await getArtColorInfo(cards.map((card) => card.art));
+const shown = await Promise.all(
+  cards.map(async (card) => ({
+    ...card,
+    src: (await getArtImages(arts.find((a) => a.id === card.art)!.default)).thumb,
+    color: colors.get(card.art)!.accent,
+  })),
+);
+---
+
+<ul class="cards">
+  {
+    shown.map((card) => (
+      <li>
+        <a class="card glass-panel" href={card.href} style={`--block:${card.color}`} data-astro-prefetch>
+          <span class="card-art">
+            <img src={card.src} alt="" />
+          </span>
+          <h2>{card.name}</h2>
+          <p>{card.text}</p>
+        </a>
+      </li>
+    ))
+  }
+</ul>
+
+<style>
+  .cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
+    gap: 1.75rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .card {
+    display: block;
+    height: 100%;
+    overflow: hidden;
+    padding-bottom: 1.5rem;
+    color: var(--text-color);
+    text-decoration: none;
+    transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  .card:hover,
+  .card:focus-visible {
+    transform: translateY(-5px) rotate(-1deg);
+  }
+
+  .card:focus-visible {
+    outline: 3px solid var(--accent-color);
+    outline-offset: 3px;
+  }
+
+  /* The picture, cut on the site's slant with a wedge of its colour under it */
+  .card-art {
+    display: block;
+    background: var(--block);
+    clip-path: polygon(0 0, 100% 0, 100% 86%, 0 100%);
+  }
+
+  .card-art img {
+    display: block;
+    width: 100%;
+    aspect-ratio: 16 / 11;
+    object-fit: cover;
+    object-position: 50% 12%;
+    clip-path: polygon(0 0, 100% 0, 100% 82%, 0 98%);
+  }
+
+  .card h2 {
+    margin: 0.9rem 1.5rem 0;
+    font-family: var(--font-accent);
+    font-size: 1.8rem;
+    font-weight: 400;
+    line-height: 1.1;
+  }
+
+  .card p {
+    margin: 0.4rem 1.5rem 0;
+    color: var(--muted);
+    line-height: 1.5;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .card {
+      transition: none;
+    }
+  }
+</style>

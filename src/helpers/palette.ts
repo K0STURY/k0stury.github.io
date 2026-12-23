@@ -96,7 +96,7 @@ export function snapToVector(palette: string[], exact: number[][]): string[] {
   return [...new Set(snapped)]; // two image colours can turn out to be the same one
 }
 
-export async function getPalette(src: string) {
+export async function getPalette(src: string, count?: number) {
   const img = new Image();
   img.src = src;
   await img.decode();
@@ -104,5 +104,5 @@ export async function getPalette(src: string) {
   canvas.width = canvas.height = SAMPLE;
   const context = canvas.getContext("2d", { willReadFrequently: true })!;
   context.drawImage(img, 0, 0, SAMPLE, SAMPLE);
-  return pickPalette(context.getImageData(0, 0, SAMPLE, SAMPLE).data);
+  return pickPalette(context.getImageData(0, 0, SAMPLE, SAMPLE).data, count);
 }

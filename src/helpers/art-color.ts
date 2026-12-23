@@ -1,6 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import sharp from "sharp";
+import getAllArt from "@api/art";
+import { parseColour } from "./colour";
 import { pickAccent, pickPalette } from "./palette";
 
 // Each piece's colours, read off its HERO.png when the site is built: its palette (picked the
@@ -55,4 +57,14 @@ export async function readColors<K extends string | number>(files: Map<K, string
 export async function getArtColors(ids: number[]): Promise<Map<number, string>> {
   const info = await getArtColorInfo(ids);
   return new Map(ids.map((id) => [id, info.get(id)!.palette[0] ?? "#888888"]));
+}
+
+/** Every colour in the art that's really a colour, not a grey: what the games are played with */
+export async function getVividColours(): Promise<string[]> {
+  const info = await getArtColorInfo((await getAllArt()).map((art) => art.id));
+  const vivid = (hex: string) => {
+    const rgb = parseColour(hex)!;
+    return Math.max(...rgb) - Math.min(...rgb) > 75;
+  };
+  return [...new Set([...info.values()].flatMap(({ palette }) => palette.filter(vivid)))];
 }

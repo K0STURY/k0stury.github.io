@@ -1,110 +1,41 @@
 ---
-// /tools: small things that run in the browser. Unlisted and kept out of search for now; add a
-// card here for each new tool.
+// /tools: small things that run in the browser. Add a card here for each new tool, with the piece
+// (by id) for its picture.
 import BaseLayout from "@layouts/base-layout.astro";
+import PageStage from "@components/page-stage.astro";
+import ArtCards from "@components/art-cards.astro";
 
-const TOOLS = [{ href: "/tools/draw-out", name: "Draw out", text: "Drop in an SVG, watch it paint itself in, and save it as a video." }];
+const TOOLS = [
+  { href: "/tools/draw-out", name: "Draw out", text: "Drop in an SVG, watch it paint itself in, and save it as a video.", art: 172 },
+  { href: "/tools/colour-wheel", name: "Colour wheel", text: "Pick a colour, get its hex, RGB or 0 to 1 floats. Or paste a code and see where it sits.", art: 175 },
+  { href: "/tools/palette", name: "Palette", text: "Build a palette, or open one you have, and save it for Affinity, Procreate, Krita and more.", art: 177 },
+];
 ---
 
-<BaseLayout page={{ title: "Tools · Kostur", description: "Little tools for art things.", path: "tools", noindex: true }} tagline="handy stuff.">
+<BaseLayout page={{ title: "Tools · Kostur", description: "Little tools for art things.", path: "tools" }} tagline="handy stuff.">
   <article class="tools">
-    <a href="/" class="tools-back" data-astro-prefetch>The gallery</a>
-    <h1 class="tools-title">Tools</h1>
-    <ul class="tools-list">
-      {
-        TOOLS.map((tool) => (
-          <li>
-            <a class="tools-card" href={tool.href} data-astro-prefetch>
-              <h2>{tool.name}</h2>
-              <p>{tool.text}</p>
-            </a>
-          </li>
-        ))
-      }
-    </ul>
+    <PageStage art={147}>
+      <h1>Tools</h1>
+      <p class="tools-intro">Little things I built for my own art. They run right here in your browser.</p>
+    </PageStage>
+    <ArtCards cards={TOOLS} />
   </article>
 </BaseLayout>
 
 <style>
   .tools {
+    --above: 5.75rem;
+
     width: 100%;
     max-width: 1080px;
     margin: 0 auto;
-    padding: 6.5rem 1.5rem 3rem;
+    padding: var(--above) 1.5rem 3rem;
   }
 
-  .tools-back {
-    display: inline-block;
-    padding: 0.35rem 0.85rem 0.2rem;
-    border-radius: 4px;
-    background: var(--text-color);
-    color: var(--primary-color);
-    box-shadow: 3px 3px 0 var(--edge-color);
-    font-family: var(--font-accent);
-    text-decoration: none;
-    transform: rotate(-2deg);
-  }
-
-  .tools-back::before {
-    content: "‹ ";
-  }
-
-  .tools-title {
-    display: inline-block;
-    margin: 1.5rem 0 2.5rem;
-    padding: 0.7rem 1.2rem 0.8rem;
-    border-radius: 6px;
-    background: var(--accent-color);
-    color: var(--primary-color);
-    box-shadow: 5px 5px 0 var(--edge-color);
-    font-family: var(--font-accent);
-    font-size: clamp(2rem, 5vw, 2.9rem);
-    font-weight: 400;
-    line-height: 1;
-    transform: rotate(-1.5deg);
-  }
-
-  .tools-list {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
-    gap: 1.5rem;
-    list-style: none;
-  }
-
-  .tools-card {
-    display: block;
-    height: 100%;
-    padding: 1.2rem 1.3rem;
-    border-radius: 6px;
-    background: #fbfaf6;
-    box-shadow: 5px 5px 0 var(--edge-color);
-    color: var(--primary-color);
-    text-decoration: none;
-    transform: rotate(-1deg);
-    transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
-  }
-
-  .tools-card:hover,
-  .tools-card:focus-visible {
-    transform: rotate(0deg) translateY(-4px);
-  }
-
-  .tools-back:focus-visible,
-  .tools-card:focus-visible {
-    outline: 3px solid var(--accent-color);
-    outline-offset: 3px;
-  }
-
-  .tools-card h2 {
-    font-family: var(--font-accent);
-    font-size: 1.5rem;
-    font-weight: 400;
-  }
-
-  .tools-card p {
-    margin-top: 0.35rem;
-    font-weight: 600;
-    line-height: 1.45;
-    opacity: 0.75;
+  .tools-intro {
+    max-width: 36ch;
+    margin: 0.9rem 0 0;
+    font-size: 1.1rem;
+    line-height: 1.5;
   }
 </style>

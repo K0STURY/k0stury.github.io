@@ -1,0 +1,542 @@
+---
+// /tools/palette: build a palette, or open one from a file or a picture, edit it, and save it for
+// other apps. The files are read and written in src/scripts/palette-files.ts. It all happens in the
+// browser, which also remembers the palette between visits.
+import BaseLayout from "@layouts/base-layout.astro";
+import ToolStage from "@components/tool-stage.astro";
+import ColourWheel from "@components/colour-wheel.astro";
+import ColourCodes from "@components/colour-codes.astro";
+import { getArtColorInfo } from "src/helpers/art-color";
+
+const ART = 177;
+const start = { name: "Kostur's colours", colours: (await getArtColorInfo([ART])).get(ART)!.palette.map((hex) => ({ hex, name: "" })) };
+---
+
+<BaseLayout page={{ title: "Palette · Tools · Kostur", description: "Build a colour palette, or open an .ase, .aco or .gpl, edit it, and save it for Affinity, Adobe, Procreate, Krita and more.", path: "tools/palette" }} tagline="handy stuff.">
+  <article class="tool" id="palette-tool" data-start={JSON.stringify(start)}>
+    <ToolStage art={ART} title="Palette" back={{ href: "/tools", label: "Tools" }} />
+
+    <div class="bench glass-panel">
+      <div class="picker" id="picker">
+        <ColourWheel />
+        <ColourCodes />
+      </div>
+
+      <div class="palette">
+        <input class="palette-name" id="palette-name" type="text" maxlength="60" aria-label="Palette's name" autocomplete="off" spellcheck="false" />
+        <div class="grid" id="grid" role="group" aria-label="Colours" data-lenis-prevent></div>
+        <div class="selected" id="selected">
+          <label class="colour-name"><span>Name</span><input id="colour-name" type="text" maxlength="60" placeholder="optional" autocomplete="off" spellcheck="false" /></label>
+          <button type="button" class="pill-button pill-button--quiet" id="remove">Remove</button>
+        </div>
+        <p class="hint" id="status" aria-live="polite"></p>
+
+        <div class="row">
+          <input class="file" id="file" type="file" accept=".ase,.aco,.gpl,.pal,.hex,.txt,.css,.json,image/*" aria-label="Open a palette or picture" />
+          <label class="pill-button pill-button--quiet" for="file">Open…</label>
+          <button type="button" class="pill-button pill-button--quiet" id="new">New</button>
+          <button type="button" class="pill-button pill-button--quiet" id="undo" disabled>Undo</button>
+        </div>
+        <div class="row save">
+          <select id="format" aria-label="Save as">
+            <option value="ase">Affinity, Adobe, Procreate (.ase)</option>
+            <option value="gpl">Krita, GIMP, Inkscape (.gpl)</option>
+            <option value="hex">Plain codes (.hex)</option>
+            <option value="png">Picture (.png)</option>
+          </select>
+          <button type="button" class="pill-button" id="save">Save</button>
+          <button type="button" class="pill-button pill-button--quiet" id="copy-all">Copy codes</button>
+        </div>
+      </div>
+    </div>
+  </article>
+</BaseLayout>
+
+<script>
+  import { getPalette } from "src/helpers/palette";
+  import { setUpColourPicker } from "src/scripts/colour-picker";
+  import { EXPORTS, readPalette, readText, type Palette, type Swatch } from "src/scripts/palette-files";
+
+  const KEY = "palette";
+  const MAX = 512; // colours
+  const HINT = "Press + to add a colour, then move the wheel. Drag the colours to reorder them.";
+
+  document.addEventListener("astro:page-load", () => {
+    const tool = document.getElementById("palette-tool");
+    if (tool) setUp(tool);
+  });
+
+  function setUp(tool: HTMLElement) {
+    const byId = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+    const grid = byId("grid");
+    const title = byId<HTMLInputElement>("palette-name");
+    const label = byId<HTMLInputElement>("colour-name");
+    const undoBtn = byId<HTMLButtonElement>("undo");
+    const picker = byId<HTMLInputElement>("file");
+    const scene = tool.querySelector<HTMLElement>(".scene")!;
+    const leaving = new AbortController(); // takes the window's listeners along
+    const { signal } = leaving;
+    const say = (message: string) => (byId("status").textContent = message);
+
+    let palette: Palette = JSON.parse(tool.dataset.start!);
+    try {
+      palette = JSON.parse(localStorage.getItem(KEY)!) ?? palette;
+    } catch {
+      // Storage is off, or what's in it isn't ours: start afresh
+    }
+    let at = 0; // the colour being edited; -1 for none
+    let current = palette.colours[0]?.hex ?? "#31c6d2"; // what the wheel shows
+
+    // ---- Undo: the palette as it was before each change. Changes of one kind in quick succession
+    // (dragging on the wheel, typing a name) count as one.
+    const past: string[] = [];
+    let last = { kind: "", time: 0 };
+    function change(kind: string, edit: () => void) {
+      if (kind !== last.kind || performance.now() - last.time > 900) past.push(JSON.stringify({ palette, at }));
+      if (past.length > 100) past.shift();
+      last = { kind, time: performance.now() };
+      edit();
+      keep();
+    }
+    function keep() {
+      undoBtn.disabled = !past.length;
+      try {
+        localStorage.setItem(KEY, JSON.stringify(palette));
+      } catch {
+        // Not remembered, then
+      }
+    }
+    function undo() {
+      const before = past.pop();
+      if (!before) return;
+      ({ palette, at } = JSON.parse(before));
+      last.kind = "";
+      keep();
+      draw();
+      say("Undone.");
+    }
+
+    // ---- Showing it
+    const describe = (button: Element, { hex, name }: Swatch, i: number) => {
+      button.setAttribute("aria-label", `${name ? `${name}, ` : ""}${hex}, ${i + 1} of ${palette.colours.length}`);
+      button.setAttribute("title", name ? `${name} ${hex}` : hex);
+      (button as HTMLElement).style.background = hex;
+    };
+    function draw() {
+      title.value = palette.name;
+      const swatches = palette.colours.map((colour, i) => {
+        const button = Object.assign(document.createElement("button"), { type: "button", className: "swatch" });
+        button.setAttribute("aria-pressed", String(i === at));
+        describe(button, colour, i);
+        return button;
+      });
+      const add = Object.assign(document.createElement("button"), { type: "button", className: "swatch add", textContent: "+" });
+      add.setAttribute("aria-label", "Add a colour");
+      add.addEventListener("click", () => addColours([{ hex: current, name: "" }]));
+      grid.replaceChildren(...swatches, add);
+      const colour = palette.colours[at];
+      byId("selected").classList.toggle("is-off", !colour);
+      label.disabled = byId<HTMLButtonElement>("remove").disabled = !colour;
+      byId<HTMLButtonElement>("save").disabled = byId<HTMLButtonElement>("copy-all").disabled = !palette.colours.length;
+      label.value = colour?.name ?? "";
+      if (colour) current = colour.hex;
+      showColour(current);
+      scene.style.setProperty("--tone", current);
+    }
+    const focusOn = (i: number) => (grid.children[i] as HTMLElement | undefined)?.focus();
+
+    const showColour = setUpColourPicker(byId("picker"), (hex) => {
+      current = hex;
+      scene.style.setProperty("--tone", hex);
+      const colour = palette.colours[at];
+      if (!colour) return;
+      change(`colour ${at}`, () => (colour.hex = hex));
+      describe(grid.children[at], colour, at);
+    });
+
+    // ---- Changing it
+    function addColours(colours: Swatch[]) {
+      const room = colours.slice(0, MAX - palette.colours.length);
+      if (!room.length) return say(`That's as many as fit: ${MAX}.`);
+      change("add", () => {
+        palette.colours.push(...room);
+        at = palette.colours.length - 1;
+      });
+      last.kind = ""; // each one its own step
+      draw();
+      focusOn(at);
+      say(HINT);
+    }
+    function remove(i: number) {
+      change("remove", () => palette.colours.splice(i, 1));
+      last.kind = "";
+      at = Math.min(i, palette.colours.length - 1);
+      draw();
+      focusOn(Math.max(at, 0));
+    }
+    function move(from: number, to: number) {
+      if (to < 0 || to >= palette.colours.length || to === from) return;
+      change("move", () => palette.colours.splice(to, 0, ...palette.colours.splice(from, 1)));
+      at = to;
+      draw();
+    }
+    function open(next: Palette, message: string) {
+      change("open", () => {
+        palette = { ...next, colours: next.colours.slice(0, MAX) };
+        at = palette.colours.length ? 0 : -1;
+      });
+      last.kind = "";
+      draw();
+      say(message);
+    }
+
+    byId("remove").addEventListener("click", () => remove(at));
+    byId("new").addEventListener("click", () => open({ name: "My palette", colours: [] }, "A fresh one. Undo brings the last one back."));
+    undoBtn.addEventListener("click", undo);
+    title.addEventListener("input", () => change("title", () => (palette.name = title.value)));
+    label.addEventListener("input", () => {
+      change(`name ${at}`, () => (palette.colours[at].name = label.value));
+      describe(grid.children[at], palette.colours[at], at);
+    });
+
+    // Picking and reordering: a click picks a colour, dragging takes it along
+    const indexOf = (el: Element | null) => {
+      const swatch = el?.closest("#grid .swatch:not(.add)");
+      return swatch ? [...grid.children].indexOf(swatch) : -1;
+    };
+    grid.addEventListener("click", (event) => {
+      const i = indexOf(event.target as Element);
+      if (i < 0) return;
+      if (i !== at) {
+        at = i;
+        draw();
+      }
+      focusOn(i); // for the arrow and Delete keys
+    });
+    let held: { i: number; x: number; y: number; moving: boolean } | null = null;
+    grid.addEventListener("pointerdown", (event) => {
+      const i = indexOf(event.target as Element);
+      if (i < 0 || event.button !== 0) return;
+      held = { i, x: event.clientX, y: event.clientY, moving: false };
+    });
+    grid.addEventListener("pointermove", (event) => {
+      if (!held) return;
+      if (!held.moving && Math.hypot(event.clientX - held.x, event.clientY - held.y) < 6) return;
+      if (!held.moving) {
+        held.moving = true;
+        at = held.i;
+        draw();
+        last.kind = "";
+        grid.setPointerCapture(event.pointerId);
+        grid.classList.add("is-moving");
+      }
+      const over = indexOf(document.elementFromPoint(event.clientX, event.clientY));
+      last.time = performance.now(); // one drag, one step to undo
+      if (over >= 0) move(at, over);
+    });
+    const letGo = () => ((held = null), (last.kind = ""), grid.classList.remove("is-moving"));
+    window.addEventListener("pointerup", letGo, { signal });
+    window.addEventListener("pointercancel", letGo, { signal });
+    grid.addEventListener("keydown", (event) => {
+      const i = indexOf(event.target as Element);
+      if (i < 0) return;
+      const by = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
+      if (event.key === "Delete" || event.key === "Backspace") remove(i);
+      else if (by) {
+        move(i, i + by);
+        focusOn(at);
+      } else return;
+      event.preventDefault();
+    });
+
+    // ---- Opening: a file picked or dropped anywhere, or codes pasted
+    async function openFile(file: File | undefined) {
+      if (!file) return;
+      const count = (n: number) => `${n} colour${n === 1 ? "" : "s"}`;
+      if (file.type.startsWith("image/")) {
+        const url = URL.createObjectURL(file);
+        const found = await getPalette(url, 8).catch(() => []);
+        URL.revokeObjectURL(url);
+        if (!found.length) return say(`I couldn't read ${file.name}.`);
+        return open({ name: file.name.replace(/\.[^.]+$/, ""), colours: found.map((hex) => ({ hex, name: "" })) }, `The ${count(found.length)} that stand out in ${file.name}. Undo brings your last palette back.`);
+      }
+      const next = await readPalette(file);
+      if (!next.colours.length) return say(`I couldn't find any colours in ${file.name}. I can open .ase, .aco, .gpl, .pal, .hex, text with colour codes, and pictures.`);
+      const extra = next.colours.length > MAX ? ` It had ${next.colours.length}; I kept the first ${MAX}.` : "";
+      open(next, `Opened ${file.name}: ${count(Math.min(MAX, next.colours.length))}.${extra} Undo brings your last palette back.`);
+    }
+    picker.addEventListener("change", () => {
+      openFile(picker.files?.[0]);
+      picker.value = ""; // so the same file can be opened again
+    });
+    const carriesFile = (event: DragEvent) => !!event.dataTransfer?.types.includes("Files");
+    window.addEventListener("dragover", (event) => carriesFile(event) && (event.preventDefault(), tool.classList.add("is-over")), { signal });
+    window.addEventListener("dragleave", (event) => event.relatedTarget || tool.classList.remove("is-over"), { signal });
+    window.addEventListener(
+      "drop",
+      (event) => {
+        if (!carriesFile(event)) return;
+        event.preventDefault();
+        tool.classList.remove("is-over");
+        openFile(event.dataTransfer?.files[0]);
+      },
+      { signal },
+    );
+    const typing = (event: Event) => !!(event.target as Element).closest?.("input[type=text]");
+    window.addEventListener(
+      "paste",
+      (event) => {
+        if (typing(event)) return;
+        const colours = readText(event.clipboardData?.getData("text") ?? "");
+        if (!colours.length) return;
+        event.preventDefault();
+        addColours(colours);
+        say(`Pasted ${colours.length === 1 ? "a colour" : `${colours.length} colours`}.`);
+      },
+      { signal },
+    );
+    window.addEventListener(
+      "keydown",
+      (event) => {
+        if (!(event.ctrlKey || event.metaKey) || event.shiftKey || event.key.toLowerCase() !== "z" || typing(event)) return;
+        event.preventDefault();
+        undo();
+      },
+      { signal },
+    );
+
+    // ---- Saving
+    byId("save").addEventListener("click", async () => {
+      const format = byId<HTMLSelectElement>("format").value;
+      const name = palette.name.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, " ").trim() || "palette";
+      const blob = await EXPORTS[format](palette);
+      const link = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: `${name}.${format}` });
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+      say(`Saved ${link.download}.`);
+    });
+    byId("copy-all").addEventListener("click", async () => {
+      const copied = await navigator.clipboard.writeText(palette.colours.map(({ hex }) => hex).join("\n")).then(() => true, () => false);
+      say(copied ? "Copied every code, one a line." : "The browser wouldn't let me copy. Save as plain codes instead.");
+    });
+
+    document.addEventListener("astro:before-swap", () => leaving.abort(), { once: true });
+    if (!palette.colours.length) at = -1;
+    draw();
+    say(HINT);
+  }
+</script>
+
+<style>
+  .tool {
+    --above: 5.75rem;
+
+    width: 100%;
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: var(--above) 1.5rem 7rem;
+  }
+
+  .bench {
+    display: grid;
+    grid-template-columns: minmax(0, 21rem) minmax(0, 1fr);
+    gap: 2.5rem;
+    padding: 2rem;
+    color: var(--text-color);
+  }
+
+  .is-over .bench {
+    outline: 3px dashed var(--text-color);
+    outline-offset: 6px;
+  }
+
+  .picker,
+  .palette {
+    display: flex;
+    flex-direction: column;
+    gap: 0.9rem;
+    min-width: 0;
+  }
+
+  .picker > :global(.wheel) {
+    margin-bottom: 0.5rem;
+  }
+
+  .palette-name {
+    width: 100%;
+    border: none;
+    border-bottom: 2px solid transparent;
+    outline: none;
+    background: none;
+    color: var(--text-color);
+    font-family: var(--font-accent);
+    font-size: 1.9rem;
+    line-height: 1.2;
+  }
+
+  .palette-name:hover,
+  .palette-name:focus {
+    border-bottom-color: rgb(244 240 232 / 0.3);
+  }
+
+  /* The colours butted up against each other, ruled in ink like a page of panels */
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(4.4rem, 1fr));
+    gap: 4px;
+    max-height: 17.5rem;
+    padding: 5px;
+    overflow-y: auto;
+    touch-action: pan-y;
+  }
+
+  .grid :global(.swatch) {
+    height: 4.4rem;
+    border: 2px solid #111;
+    border-radius: 4px;
+    transition: none; /* the site's colour fade would trail behind the wheel */
+    cursor: grab;
+  }
+
+  .grid :global(.swatch[aria-pressed="true"]) {
+    outline: 3px solid var(--text-color);
+  }
+
+  .grid :global(.swatch:focus-visible) {
+    outline: 3px solid var(--accent-color);
+    outline-offset: 1px;
+  }
+
+  .grid.is-moving,
+  .grid.is-moving :global(.swatch) {
+    cursor: grabbing;
+  }
+
+  .grid :global(.add) {
+    border: 2px dashed rgb(244 240 232 / 0.35);
+    background: none;
+    color: var(--text-color);
+    font-size: 1.7rem;
+    line-height: 1;
+    cursor: pointer;
+  }
+
+  .grid :global(.add:hover) {
+    background: rgb(244 240 232 / 0.1);
+  }
+
+  .selected,
+  .row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+  }
+
+  .selected.is-off {
+    opacity: 0.4;
+  }
+
+  .colour-name {
+    display: flex;
+    flex: 1 1 12rem;
+    align-items: center;
+    gap: 0.75rem;
+    min-width: 0;
+    padding: 0 18px;
+    border-radius: 999px;
+    background: rgb(244 240 232 / 0.11);
+  }
+
+  .colour-name:focus-within {
+    outline: 3px solid var(--accent-color);
+    outline-offset: 2px;
+  }
+
+  .colour-name span {
+    color: var(--muted);
+    font-size: 0.93rem;
+    font-weight: 600;
+  }
+
+  .colour-name input {
+    flex: 1;
+    min-width: 0;
+    border: none;
+    outline: none;
+    background: none;
+    color: var(--text-color);
+    font: inherit;
+    font-weight: 600;
+  }
+
+  .colour-name input::placeholder {
+    color: var(--muted);
+    font-weight: 400;
+    opacity: 0.7;
+  }
+
+  .hint {
+    min-height: 2.8em; /* two lines, so the buttons stay put */
+    margin: 0;
+    color: var(--muted);
+    font-size: 0.93rem;
+    line-height: 1.4;
+  }
+
+  .row :global(button:disabled),
+  .selected :global(button:disabled) {
+    opacity: 0.4;
+    pointer-events: none;
+  }
+
+  .save {
+    padding-top: 1.1rem;
+    border-top: 1px solid rgb(244 240 232 / 0.1);
+  }
+
+  .save select {
+    flex: 1 1 14rem;
+    min-width: 0;
+    padding: 10px 34px 10px 18px;
+    border: none;
+    border-radius: 999px;
+    background: rgb(244 240 232 / 0.11)
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23f4f0e8' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E")
+      right 13px center / 13px no-repeat;
+    color: var(--text-color);
+    font: inherit;
+    font-weight: 500;
+    text-overflow: ellipsis;
+    appearance: none;
+    -webkit-appearance: none;
+    cursor: pointer;
+  }
+
+  .save option {
+    background: #211e27;
+    color: #f4f0e8;
+  }
+
+  /* Off screen, but there for the keyboard; its label shows the focus */
+  .file {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .file:focus-visible + label,
+  .save select:focus-visible {
+    outline: 3px solid var(--accent-color);
+    outline-offset: 2px;
+  }
+
+  @media (max-width: 820px) {
+    .bench {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 1.75rem;
+      padding: 1.25rem;
+    }
+  }
+</style>

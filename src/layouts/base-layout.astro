@@ -1,4 +1,5 @@
 ---
+import LikesNote from "@components/likes-note.astro";
 import "@styles/master.css";
 import "@styles/app.css";
 import "@fontsource/luckiest-guy";
@@ -58,7 +59,7 @@ const { piece, page, tagline = "that's all the art… for now.", footer = true, 
 
         <!-- Privacy note for the like button (see supabase/likes-one-per-ip.sql) -->
         <p class="footer-fade px-4 text-center" style="max-width:32rem;font-size:0.7rem;color:rgba(255,255,255,0.6);opacity:0;transform:translateY(12px);transition:opacity 0.6s ease 0.3s, transform 0.6s ease 0.3s;">
-          Liking a piece stores a hashed copy of your IP address on Supabase, to keep it to one like per piece.
+          <LikesNote />
         </p>
       </div>
     </footer>

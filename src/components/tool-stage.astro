@@ -1,0 +1,45 @@
+---
+// The top of a tool's or a game's own page: short, so the thing itself is on screen straight away,
+// with a way back to the rest of them. The scene's slant runs on behind what follows.
+import PageStage from "@components/page-stage.astro";
+
+interface Props {
+  art: number; // the piece it's painted from, by id
+  title: string;
+  back: { href: string; label: string };
+}
+const { art, title, back } = Astro.props;
+---
+
+<div class="tool-stage">
+  <PageStage art={art}>
+    <a href={back.href} class="back pill-button pill-button--quiet" data-astro-prefetch>{back.label}</a>
+    <h1>{title}</h1>
+  </PageStage>
+</div>
+
+<style>
+  .tool-stage > :global(.page-stage) {
+    display: flex;
+    align-items: center;
+    gap: 1.25rem;
+    margin-bottom: 1.75rem;
+    padding: 0;
+  }
+
+  .tool-stage > :global(.page-stage > .scene) {
+    bottom: calc(-4.4vw - 8rem);
+  }
+
+  .tool-stage > :global(.page-stage > h1) {
+    font-size: clamp(2rem, 5vw, 3.6rem);
+  }
+
+  .back {
+    flex-shrink: 0;
+  }
+
+  .back::before {
+    content: "‹ ";
+  }
+</style>

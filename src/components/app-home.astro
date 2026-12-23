@@ -3,6 +3,7 @@
 // the featured piece; and the whole collection under a toolbar of floating capsules (search, filters,
 // count). The menu bar, the tab bar and the Settings sheet come with every page (site-chrome.astro).
 // (The design started in the lab; the earlier home, Shelf + blocks, is still at /lab/shelf-blocks.)
+import LikesNote from "./likes-note.astro";
 import type { Piece } from "src/helpers/pieces";
 import PieceTile from "./piece-tile.astro";
 import MangaPage from "./manga-page.astro";
@@ -141,7 +142,7 @@ const filters = ["Highlights", ...categories, "Most loved", "All"];
 
     <footer class="foot">
       <p>made with astro &amp; too much redbull</p>
-      <p>Liking a piece stores a hashed copy of your IP address on Supabase, to keep it to one like per piece.</p>
+      <p><LikesNote /></p>
     </footer>
   </div>
 
@@ -150,6 +151,7 @@ const filters = ["Highlights", ...categories, "Most loved", "All"];
 <script>
   import { setUpGallery } from "../scripts/gallery-filter";
   import { setUpPanels } from "../scripts/panels";
+  import { setUpShove } from "../scripts/shove";
   import { scrambleTitle } from "../scripts/scramble";
   import { smoothScrollTo } from "../scripts/smooth-scroll";
 
@@ -163,6 +165,7 @@ const filters = ["Highlights", ...categories, "Most loved", "All"];
     const library = document.getElementById("library")!;
     const gallery = setUpGallery(library);
     setUpPanels(library);
+    setUpShove(library.querySelector<HTMLElement>("[data-gallery-grid]")!);
 
     // "See all" on the featured card: down to the collection, showing just the highlights
     const show = (filter: string) => {
@@ -333,6 +336,21 @@ const filters = ["Highlights", ...categories, "Most loved", "All"];
     align-items: center;
     gap: clamp(32px, 6vw, 80px);
     margin-bottom: 96px;
+  }
+
+  /* Shoved by the character stepping out beside it, like the gallery's prints (src/scripts/shove.ts) */
+  @media (min-width: 821px) and (prefers-reduced-motion: no-preference) {
+    .featured-card {
+      transform-origin: 0 100%;
+      transition:
+        translate 0.45s cubic-bezier(0.3, 1.9, 0.5, 1),
+        rotate 0.45s cubic-bezier(0.3, 1.9, 0.5, 1);
+    }
+
+    :global(.pops:not(.is-changing):has(.spot-print:is(:hover, :focus-visible))) + .featured-card {
+      translate: 18px 0;
+      rotate: 2deg;
+    }
   }
 
   .featured-card h2 {
@@ -528,7 +546,9 @@ const filters = ["Highlights", ...categories, "Most loved", "All"];
   }
 
   .foot p {
-    margin: 0;
+    max-width: 38rem;
+    margin: 0 auto;
+    text-wrap: balance;
   }
 
   .app :focus-visible {

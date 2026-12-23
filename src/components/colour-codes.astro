@@ -1,0 +1,65 @@
+---
+// The picked colour's hex, RGB and 0 to 1 floats, to copy or type over. Worked by setUpColourPicker
+// (src/scripts/colour-picker.ts).
+const formats = [
+  { id: "hex", name: "Hex" },
+  { id: "rgb", name: "RGB" },
+  { id: "float", name: "Float" },
+];
+---
+
+{
+  formats.map(({ id, name }) => (
+    <div class="code">
+      <label for={id}>{name}</label>
+      <input id={id} data-format={id} type="text" spellcheck="false" autocomplete="off" autocapitalize="off" />
+      <button type="button" class="pill-button" data-copy={id} aria-label={`Copy ${name}`}>
+        Copy
+      </button>
+    </div>
+  ))
+}
+
+<style>
+  .code {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 6px 6px 6px 18px;
+    border-radius: 999px;
+    background: rgb(244 240 232 / 0.11);
+  }
+
+  .code:focus-within {
+    outline: 3px solid var(--accent-color);
+    outline-offset: 2px;
+  }
+
+  .code:has([aria-invalid]) {
+    outline-color: #e5484d;
+  }
+
+  .code label {
+    width: 2.4rem;
+    color: var(--muted);
+    font-size: 0.93rem;
+    font-weight: 600;
+  }
+
+  .code input {
+    flex: 1;
+    min-width: 0;
+    border: none;
+    outline: none;
+    background: none;
+    color: var(--text-color);
+    font: inherit;
+    font-size: 1.15rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .code button {
+    min-width: 6rem;
+  }
+</style>
