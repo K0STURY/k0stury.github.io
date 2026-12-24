@@ -40,4 +40,4 @@ export const globals = {
 
 // The dev log (/blog). false keeps it off the live site: no pages, no "Dev log" link in the nav.
 // It always shows while running `npm run dev`, so it can be worked on before it goes live.
-export const blogLive = false;
+export const blogLive = true;

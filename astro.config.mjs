@@ -11,7 +11,14 @@ import slimBuild from "./src/plugins/slim-build.mjs";
 // https://astro.build/config
 export default defineConfig({
   site: "https://k0stur.dev",
-  // Its invisible hover area sat over the workshop's controls at the bottom of the screen
+  // The tools moved into the workshop: their old links still work
+  redirects: {
+    "/tools": "/workshop",
+    "/tools/draw-out": "/workshop/draw-out",
+    "/tools/colour-wheel": "/workshop/colour-wheel",
+    "/tools/palette": "/workshop/palette",
+  },
+  // Its invisible hover area sat over the avatar maker's controls at the bottom of the screen
   devToolbar: { enabled: false },
   integrations: [tailwind(), svelte(), icon(), slimBuild()],
   image: {

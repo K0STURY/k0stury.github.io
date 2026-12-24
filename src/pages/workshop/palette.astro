@@ -1,5 +1,5 @@
 ---
-// /tools/palette: build a palette, or open one from a file or a picture, edit it, and save it for
+// /workshop/palette: build a palette, or open one from a file or a picture, edit it, and save it for
 // other apps. The files are read and written in src/scripts/palette-files.ts. It all happens in the
 // browser, which also remembers the palette between visits.
 import BaseLayout from "@layouts/base-layout.astro";
@@ -12,9 +12,9 @@ const ART = 177;
 const start = { name: "Kostur's colours", colours: (await getArtColorInfo([ART])).get(ART)!.palette.map((hex) => ({ hex, name: "" })) };
 ---
 
-<BaseLayout page={{ title: "Palette · Tools · Kostur", description: "Build a colour palette, or open an .ase, .aco or .gpl, edit it, and save it for Affinity, Adobe, Procreate, Krita and more.", path: "tools/palette" }} tagline="handy stuff.">
+<BaseLayout page={{ title: "Palette · Workshop · Kostur", description: "Build a colour palette, or open an .ase, .aco or .gpl, edit it, and save it for Affinity, Adobe, Procreate, Krita and more.", path: "workshop/palette" }} tagline="handy stuff.">
   <article class="tool" id="palette-tool" data-start={JSON.stringify(start)}>
-    <ToolStage art={ART} title="Palette" back={{ href: "/tools", label: "Tools" }} />
+    <ToolStage art={ART} title="Palette" back={{ href: "/workshop", label: "Workshop" }} />
 
     <div class="bench glass-panel">
       <div class="picker" id="picker">

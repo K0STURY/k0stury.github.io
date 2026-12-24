@@ -1,4 +1,4 @@
-// Palettes in and out of files, for /tools/palette. Reads .ase (Affinity, Adobe, Procreate), .aco
+// Palettes in and out of files, for /workshop/palette. Reads .ase (Affinity, Adobe, Procreate), .aco
 // (Photoshop), .gpl (Krita, GIMP, Inkscape, Aseprite), JASC .pal, and any text with colour codes in it.
 import { hsvToRgb, parseColour, toHex, type RGB } from "src/helpers/colour";
 

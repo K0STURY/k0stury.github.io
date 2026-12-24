@@ -1,5 +1,5 @@
 ---
-// /tools/draw-out: drop in an SVG, tweak how Draw out (src/helpers/draw-out.ts) paints it, preview
+// /workshop/draw-out: drop in an SVG, tweak how Draw out (src/helpers/draw-out.ts) paints it, preview
 // it and save it as a video, in the art's own shape or a social one. Everything runs in the
 // browser: the file never leaves the computer.
 import BaseLayout from "@layouts/base-layout.astro";
@@ -21,10 +21,10 @@ const PRESETS: { name: string; set: Record<string, string | number | boolean> }[
 ];
 ---
 
-<BaseLayout page={{ title: "Draw out · Tools · Kostur", description: "Drop in an SVG, watch it paint itself in, and save it as a video. Free, and it all runs in your browser.", path: "tools/draw-out" }} tagline="handy stuff.">
+<BaseLayout page={{ title: "Draw out · Workshop · Kostur", description: "Drop in an SVG, watch it paint itself in, and save it as a video. Free, and it all runs in your browser.", path: "workshop/draw-out" }} tagline="handy stuff.">
   <article class="tool">
     <PageStage art={172}>
-      <a href="/tools" class="tool-back pill-button pill-button--quiet" data-astro-prefetch>Tools</a>
+      <a href="/workshop" class="tool-back pill-button pill-button--quiet" data-astro-prefetch>Workshop</a>
       <h1>Draw out</h1>
     </PageStage>
 
@@ -1170,7 +1170,7 @@ const PRESETS: { name: string; set: Record<string, string | number | boolean> }[
     width: 100%; /* long option text would push a select past the card */
   }
 
-  /* The sliders, switches and pickers, as in the workshop */
+  /* The sliders, switches and pickers, as in the avatar maker */
   .tool-grid input[type="range"] {
     height: 6px;
     margin: 0.35rem 0;

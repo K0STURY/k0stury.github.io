@@ -9,9 +9,17 @@ tags: [C++, Dear ImGui, JSON]
 
 ## Introduction
 
-With the introduction of the Tools course I got the idea to improve the UI system I began working on during project 5. During the said project I laid out the base with basic functionality for displaying Text, Sprite and Button elements, with the caveat that it all must be hardcoded by a programming. This included the functions like placement, scale, visuals etc.
+A single button in our game's menus used to take about 20 lines of code. Now a whole menu takes one:
 
-*Code Example*
+```cpp
+auto result = rhe::UIObjectLoader::Load("Assets/UI/MainMenu.uitgo", inputManager);
+```
+
+The rest happens in a visual editor I built during our Tools course, where the artists can lay out the menus themselves.
+
+It started with a UI system I had begun working on during an earlier project. It could display Text, Sprite and Button elements, with the caveat that everything had to be hardcoded by a programmer: placement, scale, visuals, all of it.
+
+*One button, the old way*
 
 ```cpp
 std::shared_ptr<UIButtonElement> menuButton = std::make_shared<UIButtonElement>();
@@ -30,8 +38,7 @@ menuButton->SetPivotMargin({0.f, 100.f - 25.f});
 menuButton->SetLabelText("Main Menu");
 menuButton->SetLabelFont("Text/KELMSCOT.TTF");
 menuButton->SetLabelFontSize(Tga::FontSize_18);
-    
-    
+
 menuButton->SetOnClick([]
 {
     Singletons::GetLevelHandler().LoadLevel("levels/L_Menu_scene.tgs");
@@ -41,47 +48,47 @@ menuButton->SetOnClick([]
 myElements.push_back(menuButton);
 ```
 
-While this did work, it ended up being a tedious workflow. Every little change from the Artists would require me to pause my current task and verify all the assets and layouts.
+While this did work, it was a tedious workflow. Every little change from the artists meant pausing my current task to verify all the assets and layouts.
 
-After pushing trough with the current workflow during Project 5 I decided that for the next project I will be creating a better solution for this problem. During the Tools course we got the opportunity to pick whatever type of tool we would like to create, that's when I decided to do it.
+After pushing through that project, I decided the next one would get a better solution. In the Tools course we could pick whatever type of tool we wanted to create, so I picked this.
 
-## Chapter 1: The Idea & The Editor
+## The idea
 
-The idea was simple, build a visual interface for editing UI while keeping it simple to use and maintain in the long run for me and fellow programmers. Thanks to my work in on our game editor I've come to pickup few ideas for structuring up this tool.
+The idea was simple: build a visual interface for editing UI, and keep it easy to use and maintain in the long run, for me and my fellow programmers. My work on our game editor had already given me a few ideas for how to structure a tool like this.
 
-Main flow would be : A simple graphical interface based on Godot's UI Editor, build the UI visually, save the data in a json file and lastly have a way to simply load the data in the game with the use of pre-existing UI system.
+The main flow would be:
 
-## Execution
+1. Build the UI visually, in a simple interface based on Godot's UI editor.
+2. Save it to a JSON file.
+3. Load that file in the game, on top of the UI system we already had.
 
-<!-- ![The UI Editor: hierarchy, canvas and properties side by side](./ui-editor/FullView.png) -->
+## The editor
 
-Above can you see the full view of the UI Editor. It consists of the components,
+![The UI Editor: the hierarchy on the left, the canvas in the middle and the properties on the right](./ui-editor/FullView.png)
 
-- **Hierarchy**: where you can see all elements in the scene
+Above you can see the full view of the UI Editor. It consists of three parts:
 
-- **Canvas**: where you get a visual representation of of the UI
-
-- **Properties**: where you can see selected elements properties
+- **Hierarchy**: all the elements in the scene
+- **Canvas**: a visual representation of the UI
+- **Properties**: the selected element's properties
 
 ### Hierarchy
 
-The Hierarchy supports most basic features, such as reordering of the elements, creation of new elements, renaming as well as deletion.
+The Hierarchy supports the basics: creating, reordering, renaming and deleting elements.
 
-<!-- ![The hierarchy panel](./ui-editor/Hierarchy.png) -->
-
-<!-- ![The hierarchy's right-click menu](./ui-editor/ContextMenu.png) -->
+![The hierarchy panel, with the menu's elements in a list](./ui-editor/Hierarchy.png) ![The right-click menu: add a sprite, text, button, checkbox or slider, rename, or delete](./ui-editor/ContextMenu.png)
 
 ### Canvas
 
-The Canvas emulates a 2D viewport where it creates the actual UI Elements. The reason for this solution is that at first I attempted to create the elements using Dear ImGui , which though looking similar and being more performant did not scale or behave the same as the UI elements in the game. Resulting in mismatch of colours, positions, sizes and many more, making the Editor effectively useless. Hence the solution of creating the elements in editor as well, this way I could assure most accurate representation of the menus.
+The Canvas emulates a 2D viewport with the menu in it. My first idea was to just use Dear ImGui for the preview. It looked similar and performed better, but it didn't scale the same way as the UI in the game. Colours, positions and sizes didn't match either, which made the editor effectively useless.
 
-<!-- ![A menu laid out on the canvas](./ui-editor/Canvas.png) -->
+So we ended up creating the UI objects in the editor the same way we do in the game. That gets the preview as close to the real thing as possible.
 
-Here are some behind the scenes code snippets on the UI in the editor
+![A main menu laid out on the canvas](./ui-editor/Canvas.png)
 
-With the use of inheritance we can simply create a base element with all generic functions that other elements will have.
+Here is some of what happens behind the scenes. With inheritance, we can create a base element with all the generic functions the other elements share.
 
-***Base Element***
+***Base element***
 
 ```cpp
 std::unique_ptr<UIBaseElement> element = CreateRuntimeElement(aNode);
@@ -102,29 +109,9 @@ elementPtr->SetID(aNode.id);
 elementPtr->SetResolution(aCanvasSize);
 ```
 
-and then we could do some custom stuff depending on the type of node
+Then we do some custom work depending on the type of node. A text element, for example, also needs its text, font and colour.
 
-***Sprite Element***
-
-```cpp
-if (auto* sprite = dynamic_cast<UISpriteElement*>(elementPtr))
-{
-	if (!p.texturePath.empty())
-		sprite->SetTexture(p.texturePath.c_str());
-
-	sprite->SetColor({ p.color.x, p.color.y, p.color.z, p.color.W });
-	sprite->SetScale(p.scale);
-	sprite->SetRotation(p.rotation);
-	sprite->FlipX(p.flipX);
-	sprite->FlipY(p.flipY);
-	sprite->SetType(static_cast<SpriteType>(p.spriteType));
-	sprite->SetFillAmount(p.fillAmount);
-	sprite->SetFillDirection(static_cast<FillDirection>(p.fillDirection));
-	sprite->SetFillAlign(static_cast<FillAlign>(p.fillAlign));
-}
-```
-
-***Text Element***
+***Text element***
 
 ```cpp
 if (auto* text = dynamic_cast<UITextElement*>(elementPtr))
@@ -135,105 +122,73 @@ if (auto* text = dynamic_cast<UITextElement*>(elementPtr))
 	if (!p.fontPath.empty())
 		text->SetFont(p.fontPath.c_str());
 
-	text->SetColor({ p.color.x, p.color.y, p.color.z, p.color.W });
+	text->SetColor({ p.color.x, p.color.y, p.color.z, p.color.w });
 	text->SetScale(p.scale);
 	text->SetPivotMargin({ p.labelOffset.x, p.labelOffset.y });
 }
 ```
 
-This way we ensure the most accurate result in both.
+This way the editor and the game show the same thing.
 
 ### Properties
 
-The Properties take the most inspiration from both Unity and Godot in terms of how they are presented, short and simple naming convention and such with layered output. The top of the properties will always be the base that is common for all elements, then sprite, text and lastly buttons.
+The Properties take the most inspiration from Unity and Godot: short, simple names in a layered layout. At the top is always the base that all elements share, then sprite, then text, and lastly buttons.
 
-***The Button element is a combination of all 3 elements***
+![The properties of a button: layout, sprite and text](./ui-editor/Properties_Button.png)
 
-<!-- ![The properties of a button element](./ui-editor/Properties_Button.png) -->
+*A button is a combination of all three elements*
 
-## Saving Format
+## Saving
 
-Lastly, the way we save this data is by saving it in a vector to json. Keeping it fast to load due to the entire menu being able to be saved to a single file, making it readable and technically editable without the editor if that would be ever needed.
+The elements are saved from a vector to JSON. The entire menu fits in a single file, which keeps it fast to load, readable, and technically editable without the editor if that's ever needed.
+
+*The Play button, saved*
 
 ```json
 {
-"children": [],
-"id": 1,
-"name": "PlayButton",
-"props": {
-	"canvasSize": [
-		1920.0,
-		1080.0
-	],
-	"checkedColor": [
-		1.0,
-		1.0,
-		1.0,
-		1.0
-	],
-	"checkedTexturePath": "",
-	"color": [
-		1.0,
-		1.0,
-		1.0,
-		0.21568627655506134
-	],
-	"fillAlign": 0,
-	"fillAmount": 1.0,
-	"fillDirection": 0,
-	"flipX": false,
-	"flipY": false,
-	"fontPath": "../EngineAssets/Text\\BBHSansBogle-Regular.ttf",
-	"fontSize": 30,
-	"labelOffset": [
-		0.0,
-		0.0
-	],
-	"pivotAnchor": 8,
-	"pivotMargin": [
-		0.0,
-		0.0
-	],
-	"position": [
-		100.0,
-		300.0
-	],
-	"rotation": 0.0,
-	"scale": 1.0,
-	"screenAnchor": 8,
-	"size": [
-		400.0,
-		70.0
-	],
-	"spriteType": 0,
-	"text": "PLAY",
-	"texturePath": "Assets\\UI\\Image\\UI_Gradient_Bar_Long.dds",
-	"toggled": false,
-	"uncheckedColor": [
-		1.0,
-		1.0,
-		1.0,
-		1.0
-	],
-	"visible": true
-},
-"type": 3
-},
+	"id": 1,
+	"name": "PlayButton",
+	"type": 3,
+	"children": [],
+	"props": {
+		"canvasSize": [1920.0, 1080.0],
+		"checkedColor": [1.0, 1.0, 1.0, 1.0],
+		"checkedTexturePath": "",
+		"color": [1.0, 1.0, 1.0, 0.21568627655506134],
+		"fillAlign": 0,
+		"fillAmount": 1.0,
+		"fillDirection": 0,
+		"flipX": false,
+		"flipY": false,
+		"fontPath": "../EngineAssets/Text\\BBHSansBogle-Regular.ttf",
+		"fontSize": 30,
+		"labelOffset": [0.0, 0.0],
+		"pivotAnchor": 8,
+		"pivotMargin": [0.0, 0.0],
+		"position": [100.0, 300.0],
+		"rotation": 0.0,
+		"scale": 1.0,
+		"screenAnchor": 8,
+		"size": [400.0, 70.0],
+		"spriteType": 0,
+		"text": "PLAY",
+		"texturePath": "Assets\\UI\\Image\\UI_Gradient_Bar_Long.dds",
+		"toggled": false,
+		"uncheckedColor": [1.0, 1.0, 1.0, 1.0],
+		"visible": true
+	}
+}
 ```
 
-## Editor Summary
+So the UI can be edited and fixed on the go, with minimal input from anyone besides the person making it.
 
-With this approach we make it easy to edit and fix the UI on the go with minimal input from anyone besides the person doing the UI themselves.
+## In the game
 
-In short we: Create elements in the editor, we lay them out as we wish and lastly save them to a json file for future use in game.
+Now that the menu is created and styled to our liking, it's time to get it working in the game. Writing everything out by hand was slow, as the first snippet shows. We need a simple and reliable way to not only load the UI, but also manage and change it from game code, whether it's an ammo count, a pop-up window or anything else.
 
-## Chapter 2 : In Game
+Since I had felt the pain of hardcoding this, I wanted to load it in as few lines as possible.
 
-Now that we have the Menu created and styled to our liking it is time to get it working in game, as previously shown in the old workflow, it is rather inefficient to write everything out by hand. We need a simple, easy and of course reliable solution to not only load the UI in the game, but also be able to manage it and edit it in game code based on need, whether it's ammo count, pop up window or any use whatsoever.
-
-Since I have felt the pain of hardcoding this I wanted to be able to load it in as few lines as possible.
-
-Similarly loading the saved menu in editor we use a **UIObjectLoader** . It takes in the file path to the desired menu, loops trough it and stores the newly created elements in an unordered map,
+Just like when a saved menu is opened in the editor, we use a **UIObjectLoader**. It takes the file path of the menu, loops through it and stores the newly created elements in an unordered map.
 
 ```cpp
 class UIObjectLoader
@@ -259,7 +214,6 @@ public:
 		std::vector<UIBaseElement*> GetAllElements();
 	};
 
-
 	static LoadResult Load(const std::string& aFilePath, Tga::InputManager* aInputManager = nullptr);
 
 private:
@@ -267,13 +221,7 @@ private:
 };
 ```
 
-With this setup when we wish to load a menu in a level we can simply call it like this :
-
-```cpp
-auto result = rhe::UIObjectLoader::Load("Assets/UI/MainMenu.uitgo", inputManager);
-```
-
-using the stored result we are able to do stuff like this to change behaviour of elements like buttons without having to recreate them from scratch, but simply push new changes on already made element.
+With this in place, loading a menu in a level is the single call from the start of this post. With the stored result we can change how elements like buttons behave, without recreating them from scratch. We just push the changes onto the element that's already there.
 
 ```cpp
 if (auto* button = result.GetElement<UIButtonElement>("PlayButton"))
@@ -283,14 +231,22 @@ if (auto* button = result.GetElement<UIButtonElement>("PlayButton"))
 		Singletons::GetStateStackPtr()->PushState(StateType::DifficultySelect);
 	});
 	button->SetOnHover([]()
-   {
-	   Singletons::GetEventManager().SendMsg(EventBank::ButtonHover());
-   });
+	{
+		Singletons::GetEventManager().SendMsg(EventBank::ButtonHover());
+	});
 }
 ```
 
-## Summary
+## The result
 
-The UI Editor turned a tedious, all-hardcoded workflow into a visual authoring tool — artists and designers can now lay out menus independently without programmer involvement for every tweak.
+The UI Editor turned a tedious, fully hardcoded workflow into a visual one, and in the end the artists did make the menus themselves.
 
-The two-part system keeps concerns cleanly separated: the editor handles visual composition and serializes layouts to `.uitgo` JSON files, while `UIObjectLoader` handles runtime loading in as few as one line. Game code only needs to reach in via `GetElement()` to wire up behaviour like click handlers, leaving the visual layout entirely in the editor's hands.
+The editor takes care of how a menu looks and saves it to a `.uitgo` JSON file. `UIObjectLoader` brings it into the game in one line. Game code only reaches in with `GetElement()` to hook up behaviour like clicks, and the layout stays in the editor.
+
+## What I'd do differently
+
+**Start smaller.** The current version is stable, but it caused a lot of issues during development. It went from 0 to 1 as one big feature, instead of growing bit by bit. If I did it again, I would get the basics down and test them first, then build on top of that.
+
+**Make it easier to grasp at a glance.** Right now everything is in your face at once. The right-click menu, on the other hand, is bare. It doesn't even have the most wanted feature: duplicating a button.
+
+**Let artists add basic logic.** The artists lead the design, but they had no way to set up logic or even a basic transition. I would love to add a simple system for that, so things like menu navigation can be set up right in the editor.

@@ -1,5 +1,5 @@
 ---
-// /tools/colour-wheel: a colour wheel and its codes (hex, RGB, 0 to 1 floats), kept in step: change one and the others
+// /workshop/colour-wheel: a colour wheel and its codes (hex, RGB, 0 to 1 floats), kept in step: change one and the others
 // follow. The top of the page is painted in the colour too.
 import BaseLayout from "@layouts/base-layout.astro";
 import ToolStage from "@components/tool-stage.astro";
@@ -11,9 +11,9 @@ const ART = 175;
 const start = (await getArtColorInfo([ART])).get(ART)!.accent;
 ---
 
-<BaseLayout page={{ title: "Colour wheel · Tools · Kostur", description: "Pick a colour on the wheel and get its hex, RGB and 0 to 1 float values, or paste a code and see where it sits.", path: "tools/colour-wheel" }} tagline="handy stuff.">
+<BaseLayout page={{ title: "Colour wheel · Workshop · Kostur", description: "Pick a colour on the wheel and get its hex, RGB and 0 to 1 float values, or paste a code and see where it sits.", path: "workshop/colour-wheel" }} tagline="handy stuff.">
   <article class="tool" id="colour-tool" data-start={start}>
-    <ToolStage art={ART} title="Colour wheel" back={{ href: "/tools", label: "Tools" }} />
+    <ToolStage art={ART} title="Colour wheel" back={{ href: "/workshop", label: "Workshop" }} />
 
     <div class="bench glass-panel">
       <ColourWheel />

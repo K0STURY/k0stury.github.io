@@ -82,6 +82,11 @@
 
 .prose :is(ul, ol) {
   padding-left: 1.3em;
+  list-style: disc;
+}
+
+.prose ol {
+  list-style: decimal;
 }
 
 .prose li + li {

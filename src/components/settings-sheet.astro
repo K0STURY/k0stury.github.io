@@ -1,59 +1,17 @@
 ---
-// The settings sheet, opened by anything with data-open-settings: who Kostur is, where to find them,
-// the site's other pages and its theme.
+// The settings sheet, opened by anything with data-open-settings: the site's theme, and what it
+// keeps about you.
 import LikesNote from "./likes-note.astro";
 import ThemeToggler from "./theme-toggler.svelte";
-import { Image } from "astro:assets";
-import Avatar from "@assets/logo/avatar.png";
-import { contacts, details, tools } from "src/site.config";
-import { blogEnabled } from "src/helpers/blog";
 ---
 
-<!-- About: a sheet, sliding up like iOS's (a centred card on bigger screens, like a Mac's) -->
-<dialog class="sheet" id="about-sheet" aria-labelledby="about-title" data-lenis-prevent>
+<!-- A sheet, sliding up like iOS's (a centred card on bigger screens, like a Mac's) -->
+<dialog class="sheet" id="settings-sheet" aria-labelledby="settings-title" data-lenis-prevent>
   <div class="sheet-head">
     <span class="sheet-grabber" aria-hidden="true"></span>
-    <h2 id="about-title">About</h2>
+    <h2 id="settings-title">Settings</h2>
     <button type="button" class="pill-button sheet-done" data-sheet-close>Done</button>
   </div>
-
-  <div class="sheet-me">
-    <Image src={Avatar} alt="Chibi Quil, the artist's horned OC" width={160} class="sheet-avatar" />
-    <div>
-      <p class="sheet-name">Kostur</p>
-      <p class="sheet-role">Character artist in Sweden</p>
-    </div>
-  </div>
-  <p class="sheet-bio" set:html={details.aboutMe} />
-
-  <p class="group-label">Find me</p>
-  <ul class="group">
-    {
-      contacts.map((c) => (
-        <li>
-          {c.link ? (
-            <a href={c.link} target="_blank" rel="noopener noreferrer">
-              <span>{c.name}</span>
-              <span class="row-value">{c.value}</span>
-            </a>
-          ) : (
-            <span class="row">
-              <span>{c.name}</span>
-              <span class="row-value">{c.value}</span>
-            </span>
-          )}
-        </li>
-      ))
-    }
-  </ul>
-
-  <p class="group-label">More on this site</p>
-  <ul class="group">
-    <li><a href="/process"><span>How I make art</span><span class="row-value">›</span></a></li>
-    <li><a href="/mascot"><span>Meet Chibi Quil</span><span class="row-value">›</span></a></li>
-    <li><a href="/workshop"><span>Make your own Quil</span><span class="row-value">›</span></a></li>
-    {blogEnabled && <li><a href="/blog"><span>Dev log</span><span class="row-value">›</span></a></li>}
-  </ul>
 
   <p class="group-label">Appearance</p>
   <div class="group group--padded">
@@ -61,12 +19,13 @@ import { blogEnabled } from "src/helpers/blog";
     <ThemeToggler client:visible />
   </div>
 
-  <p class="sheet-note">Drawn in {tools.join(", ")}. <LikesNote /></p>
+  <p class="group-label">Likes and privacy</p>
+  <p class="group group--padded sheet-note"><span><LikesNote /></span></p>
 </dialog>
 
 <script>
   document.addEventListener("astro:page-load", () => {
-    const sheet = document.getElementById("about-sheet") as HTMLDialogElement | null;
+    const sheet = document.getElementById("settings-sheet") as HTMLDialogElement | null;
     if (!sheet) return;
     document.querySelectorAll("[data-open-settings]").forEach((el) =>
       el.addEventListener("click", () => {
@@ -85,7 +44,7 @@ import { blogEnabled } from "src/helpers/blog";
 
 <style>
   .sheet {
-    width: min(520px, calc(100% - 24px));
+    width: min(460px, calc(100% - 24px));
     max-height: min(86svh, 760px);
     margin: auto;
     padding: 0 22px 26px;
@@ -173,37 +132,6 @@ import { blogEnabled } from "src/helpers/blog";
     font-size: 0.92rem;
   }
 
-  .sheet-me {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-  }
-
-  .sheet-me :global(.sheet-avatar) {
-    width: 72px;
-    height: 72px;
-    border-radius: 50%;
-    background: #31c5d1;
-    object-fit: cover;
-  }
-
-  .sheet-name {
-    margin: 0;
-    font-family: var(--font-accent);
-    font-size: 1.8rem;
-    line-height: 1.1;
-  }
-
-  .sheet-role {
-    margin: 2px 0 0;
-    color: var(--muted);
-  }
-
-  .sheet-bio {
-    margin: 18px 0 6px;
-    line-height: 1.55;
-  }
-
   /* Rows grouped on a rounded card, as in iOS's Settings */
   .group-label {
     margin: 22px 0 8px 14px;
@@ -218,29 +146,6 @@ import { blogEnabled } from "src/helpers/blog";
     overflow: hidden;
     border-radius: 14px;
     background: rgb(244 240 232 / 0.06);
-    list-style: none;
-  }
-
-  .group li + li {
-    border-top: 1px solid rgb(244 240 232 / 0.07);
-  }
-
-  .group a,
-  .group .row {
-    display: flex;
-    justify-content: space-between;
-    gap: 16px;
-    padding: 13px 16px;
-    color: var(--text-color);
-    text-decoration: none;
-  }
-
-  .group a:hover {
-    background: rgb(244 240 232 / 0.05);
-  }
-
-  .row-value {
-    color: var(--muted);
   }
 
   .group--padded {
@@ -251,9 +156,8 @@ import { blogEnabled } from "src/helpers/blog";
   }
 
   .sheet-note {
-    margin: 22px 6px 0;
     color: var(--muted);
-    font-size: 0.82rem;
+    font-size: 0.88rem;
     line-height: 1.5;
   }
 

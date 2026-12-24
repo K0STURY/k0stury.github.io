@@ -1,13 +1,14 @@
 ---
-// "About This Kostur": a take on the Mac's About This Mac. The specs that can be counted are
-// counted from the pieces; the rest are from the site's quotes and the process page.
+// "About This Kostur": a take on the Mac's About This Mac, with everything about Kostur in it: who
+// they are, their specs and where to find them. The specs that can be counted are counted from the
+// pieces; the rest are from the site's quotes and the process page.
 import getAllArt from "@api/art";
 import { getArtColorInfo } from "src/helpers/art-color";
-import { Image } from "astro:assets";
-import Avatar from "@assets/logo/avatar.png";
-import { tools } from "src/site.config";
+import { getCutout } from "src/helpers/cutouts";
+import { contacts, details, tools } from "src/site.config";
 import MacWindow from "./mac-window.astro";
 
+const portrait = (await getCutout(177, 720))!;
 const arts = await getAllArt();
 const colors = await getArtColorInfo(arts.map((art) => art.id));
 
@@ -31,7 +32,7 @@ const [favourite, uses] = [...families].sort((a, b) => b[1].length - a[1].length
 const years = arts.flatMap((art) => art.date.match(/\d{4}/) ?? []).sort();
 
 const specs = [
-  ["Input", "A mouse. Yes, really."],
+  ["Hardware", "Mouse"],
   ["Software", tools.join(", ")],
   ["Fuel", "Red Bull"],
   ["Peak hours", "3am"],
@@ -40,83 +41,128 @@ const specs = [
 ];
 ---
 
-<MacWindow id="about-window" title="About This Kostur" width={400}>
+<MacWindow id="about-window" title="About This Kostur" width={800}>
   <div class="about">
-    <Image src={Avatar} alt="Chibi Quil, Kostur's horned OC" width={240} class="about-avatar" />
-    <p class="about-name">Kostur</p>
-    <p class="about-role">Character artist, Sweden</p>
+    <div class="me">
+      <div class="panel"></div>
+      <p class="name">Kostur</p>
+      <p class="role">Game programmer and hobbyist artist</p>
+      <img src={portrait.src} alt="Quil, Kostur's horned OC, throwing a peace sign" loading="lazy" />
+    </div>
 
-    <dl class="specs">
-      {specs.map(([label, value]) => (
-        <div>
-          <dt>{label}</dt>
-          <dd>{value}</dd>
-        </div>
-      ))}
-      {uses && (
-        <div>
-          <dt>Top colour</dt>
-          <dd><span class="swatch" style={`background:${uses[0]}`} aria-hidden="true"></span>{favourite}, in {uses.length} pieces</dd>
-        </div>
-      )}
-    </dl>
+    <div class="facts">
+      <p class="bio" set:html={details.aboutMe} />
 
-    <div class="about-actions">
-      <button type="button" data-open-settings>More info…</button>
+      <dl class="specs">
+        {specs.map(([label, value]) => (
+          <div>
+            <dt>{label}</dt>
+            <dd>{value}</dd>
+          </div>
+        ))}
+        {uses && (
+          <div>
+            <dt>Top colour</dt>
+            <dd><span class="swatch" style={`background:${uses[0]}`} aria-hidden="true"></span>{favourite}, in {uses.length} pieces</dd>
+          </div>
+        )}
+      </dl>
+
+      <div class="links">
+        {contacts.filter((c) => c.link && c.name !== "Location").map((c) => (
+          <a class="pill-button" href={c.link} target="_blank" rel="noopener noreferrer">{c.name}</a>
+        ))}
+        <a class="pill-button pill-button--quiet" href="/process" data-astro-prefetch>How I make art</a>
+      </div>
     </div>
   </div>
 </MacWindow>
 
 <style>
   .about {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    padding: 26px 28px 28px;
+    display: grid;
+    grid-template-columns: 320px 1fr;
+    min-height: 505px; /* the name clear of Quil's hair */
     overflow-y: auto;
     scrollbar-width: thin;
     scrollbar-color: rgb(244 240 232 / 0.2) transparent;
   }
 
-  .about :global(.about-avatar) {
-    flex-shrink: 0;
-    width: 116px;
-    height: 116px;
-    border-radius: 50%;
-    background: #31c5d1;
-    object-fit: cover;
+  /* Quil in a panel cut on the slant, the hand reaching out past it */
+  .me {
+    position: relative;
+    isolation: isolate;
+    padding: 22px 24px;
+    color: #111;
   }
 
-  .about-name {
-    margin: 14px 0 0;
+  .panel {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: #981a42;
+    clip-path: polygon(0 0, 100% 0, 76% 100%, 0 100%);
+  }
+
+  .panel::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(112deg, #4fd3dd 42%, #31c5d1 42%);
+    clip-path: polygon(0 0, calc(100% - 12px) 0, calc(76% - 12px) 100%, 0 100%);
+  }
+
+  .name {
+    margin: 0;
     font-family: var(--font-accent);
-    font-size: 2.2rem;
-    line-height: 1.1;
+    font-size: 3rem;
+    line-height: 1;
   }
 
-  .about-role {
-    margin: 2px 0 0;
-    color: var(--muted);
-    font-size: 0.92rem;
+  .role {
+    margin: 6px 0 0;
+    font-size: 0.95rem;
+    font-weight: 600;
+  }
+
+  .me img {
+    position: absolute;
+    bottom: 0;
+    left: -14px;
+    width: 340px;
+    max-width: none;
+  }
+
+  .facts {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 22px;
+    padding: 28px 30px 28px 34px;
+  }
+
+  .bio {
+    margin: 0;
+    font-size: 1.05rem;
+    line-height: 1.55;
   }
 
   .specs {
     display: grid;
     gap: 7px;
-    margin: 22px 0 24px;
-    font-size: 0.9rem;
+    margin: 0;
+    font-size: 0.93rem;
     line-height: 1.4;
   }
 
   .specs div {
     display: grid;
-    grid-template-columns: 96px 1fr;
+    grid-template-columns: 90px 1fr;
     gap: 14px;
   }
 
   .specs dt {
     font-weight: 600;
-    text-align: right;
   }
 
   .specs dd {
@@ -132,26 +178,53 @@ const specs = [
     border-radius: 50%;
   }
 
-  .about-actions {
+  .links {
     display: flex;
     flex-wrap: wrap;
-    justify-content: center;
     gap: 8px;
   }
 
-  .about-actions button {
+  .links a {
     padding: 8px 17px;
-    border: none;
-    border-radius: 999px;
-    background: var(--text-color);
-    color: var(--primary-color);
-    font: inherit;
-    font-size: 0.9rem;
-    font-weight: 600;
-    cursor: pointer;
+    font-size: 0.92rem;
   }
 
-  .about-actions button:hover {
-    opacity: 0.88;
+  /* No room side by side: the panel goes on top, cut along its bottom */
+  @media (max-width: 760px) {
+    .about {
+      grid-template-columns: minmax(0, 1fr);
+      min-height: 0;
+    }
+
+    .me {
+      height: 220px;
+    }
+
+    .panel {
+      clip-path: polygon(0 0, 100% 0, 100% 82%, 0 100%);
+    }
+
+    .panel::before {
+      clip-path: polygon(0 0, 100% 0, 100% calc(82% - 9px), 0 calc(100% - 9px));
+    }
+
+    .name {
+      font-size: 2rem;
+    }
+
+    .role {
+      max-width: 6.5rem;
+    }
+
+    .me img {
+      right: 0;
+      left: auto;
+      width: 218px;
+    }
+
+    .facts {
+      gap: 18px;
+      padding: 14px 22px 24px;
+    }
   }
 </style>

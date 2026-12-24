@@ -6,7 +6,6 @@ const tabs = [
   { label: "Board", href: "/board" },
   { label: "100 days", href: "/100-days" },
   { label: "Workshop", href: "/workshop" },
-  { label: "Quil", href: "/mascot" },
   { label: "Games", href: "/games" },
 ];
 ---
@@ -14,7 +13,7 @@ const tabs = [
 <nav class="tabbar capsule" aria-label="Site" transition:name="tab-bar" transition:animate="none">
   {
     tabs.map((tab) => (
-      <a href={tab.href} aria-current={tab.href === path ? "page" : undefined} data-astro-prefetch>
+      <a href={tab.href} aria-current={tab.href === path ? "page" : path.startsWith(`${tab.href}/`) ? "true" : undefined} data-astro-prefetch>
         {tab.label}
       </a>
     ))
@@ -26,7 +25,7 @@ const tabs = [
 
   // The tab you're on takes you back to the top, as tapping it does in iOS
   document.addEventListener("astro:page-load", () =>
-    document.querySelector(".tabbar [aria-current]")?.addEventListener("click", (e) => {
+    document.querySelector(".tabbar [aria-current=page]")?.addEventListener("click", (e) => {
       e.preventDefault();
       smoothScrollTo(0);
     }),
@@ -63,7 +62,7 @@ const tabs = [
     color: var(--text-color);
   }
 
-  .tabbar a[aria-current="page"] {
+  .tabbar a[aria-current] {
     background: var(--text-color);
     color: var(--primary-color);
   }

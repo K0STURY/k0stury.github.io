@@ -142,6 +142,15 @@ const corner = extras && !figure ? p.quirkCorner : null;
     box-shadow: 7px 7px 0 var(--edge-color);
   }
 
+  /* Lifting moves the print out from under a pointer near its edge, which would drop it back again and
+     flicker: while it's hovered, it still counts as hovered a little way around itself */
+  .print:hover::before {
+    content: "";
+    position: absolute;
+    inset: calc(-2% - 8px);
+    z-index: -1;
+  }
+
   .print img {
     display: block;
     width: 100%;

@@ -1,5 +1,5 @@
 ---
-// The workshop: for now, the Chibi Quil maker. Drop a new file in a part's folder under
+// /workshop/avatar-maker: the Chibi Quil maker. Drop a new file in a part's folder under
 // src/assets/chibi and it becomes a choice here (see src/helpers/chibi.ts).
 import BaseLayout from "@layouts/base-layout.astro";
 import PageStage from "@components/page-stage.astro";
@@ -79,15 +79,16 @@ const data = { canvas: CANVAS, parts, optional: OPTIONAL, startsOff: STARTS_OFF,
 
 <BaseLayout
   page={{
-    title: "The workshop · Kostur",
+    title: "Avatar maker · Workshop · Kostur",
     description: "Make your own Chibi Quil: swap the parts, pick the colours and take it home.",
-    path: "workshop",
+    path: "workshop/avatar-maker",
   }}
   tagline="mind the glue."
 >
   <article class="shop" id="chibi-maker" data-maker={JSON.stringify(data)}>
     <PageStage art={160}>
-      <h1>The workshop</h1>
+      <a href="/workshop" class="shop-back pill-button pill-button--quiet" data-astro-prefetch>Workshop</a>
+      <h1>Avatar maker</h1>
     </PageStage>
 
     <div class="shop-bench">
@@ -1019,6 +1020,14 @@ const data = { canvas: CANVAS, parts, optional: OPTIONAL, startsOff: STARTS_OFF,
   .shop > :global(.page-stage > h1) {
     margin: 0.35rem 0 0;
     font-size: clamp(1.7rem, 4vw, 2.6rem);
+  }
+
+  .shop-back {
+    flex-shrink: 0;
+  }
+
+  .shop-back::before {
+    content: "‹ ";
   }
 
   .shop-bench {

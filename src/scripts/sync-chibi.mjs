@@ -50,7 +50,7 @@ function sortInbox() {
     fs.renameSync(from, to);
     console.log(`${oldSize ? "replaced" : "filed"} ${folder}/${target}`);
     // A position is measured to the file's centre, and resizing a crop moves its centre
-    if (oldSize && oldSize !== newSize) console.warn(`  its size changed (${oldSize} to ${newSize}): check where it sits on /workshop`);
+    if (oldSize && oldSize !== newSize) console.warn(`  its size changed (${oldSize} to ${newSize}): check where it sits on /workshop/avatar-maker`);
   }
 }
 

@@ -1,0 +1,191 @@
+---
+// Quil as an annotated character design: one big drawing with Kostur's notes around it, each with an
+// arrow to what it's about. On phones the notes go under her, numbered.
+import { getCutout } from "src/helpers/cutouts";
+
+const quil = (await getCutout(175, 1000))!;
+// On a 1000 by 640 sheet: x and y of the note, `to` where its arrow points, `bend` how far the arrow
+// arches, `dot` where its number goes on phones if not there
+const NOTES = [
+  { name: "Horns", text: "A pain with hoodies. She wears hoodies anyway.", x: 40, y: 48, to: [384, 82] },
+  { name: "Bandage", text: "Covers an old scar from a bike accident.", x: 40, y: 232, to: [484, 212], bend: -10, dot: [458, 232] },
+  { name: "Pocket", text: "Blueberry bubble gum. Always.", x: 40, y: 430, to: [318, 548] },
+  { name: "Hair", text: "Changes every time I draw her. She has complained.", x: 762, y: 40, to: [604, 154], dot: [490, -8] },
+  { name: "Eyes", text: "Not tired, just up at 3am with a side project.", x: 762, y: 222, to: [556, 190], dot: [584, 184] },
+  { name: "Heart", text: "Chaotic, open, smug. Goes soft for lizards.", x: 762, y: 424, to: [548, 452] },
+];
+const arrow = ({ x, y, to: [tx, ty], bend = 26 }: (typeof NOTES)[number]) => {
+  const left = x < 500;
+  const [sx, sy] = [left ? x + 206 : x - 8, y + 34];
+  const [cx, cy] = [(sx + tx) / 2, Math.min(sy, ty) - bend];
+  const a = Math.atan2(ty - cy, tx - cx);
+  const barb = (d: number) => `${tx - Math.cos(a + d) * 15} ${ty - Math.sin(a + d) * 15}`;
+  return `M${sx} ${sy}Q${cx} ${cy} ${tx} ${ty}M${barb(0.5)}L${tx} ${ty}L${barb(-0.5)}`;
+};
+---
+
+<div class="notes">
+  <div class="paint"></div>
+  <div class="figure">
+    <img src={quil.src} alt="Quil, a pale demon with big white horns, a bandage on her nose and a hoodie under her jacket" loading="lazy" />
+    {NOTES.map(({ to, dot = to }, i) => <span class="mark" style={`left:${(dot[0] - 253) / 4.93}%;top:${(dot[1] + 50) / 7}%`} aria-hidden="true">{i + 1}</span>)}
+  </div>
+  <svg viewBox="0 0 1000 640" aria-hidden="true">
+    {NOTES.map((n) => <path class="halo" d={arrow(n)} />)}
+    {NOTES.map((n) => <path d={arrow(n)} />)}
+  </svg>
+  <ul>
+    {
+      NOTES.map((n, i) => (
+        <li style={`left:${n.x / 10}%;top:${n.y / 6.4}%;rotate:${i % 2 ? 1.2 : -1.2}deg`}>
+          <b><span class="num">{i + 1}. </span>{n.name}</b>
+          {n.text}
+        </li>
+      ))
+    }
+  </ul>
+</div>
+
+<style>
+  .notes {
+    position: relative;
+    aspect-ratio: 1000 / 640;
+    margin-top: 3.5rem;
+  }
+
+  /* Her blue in screentone */
+  .paint {
+    position: absolute;
+    inset: 0;
+    outline: 3px solid #111;
+    outline-offset: -3px;
+    background:
+      radial-gradient(circle, rgb(0 0 0 / 0.17) 1.7px, transparent 2.2px) 0 0 / 10px 10px,
+      linear-gradient(112deg, #31c5d1 52%, #22aeba 52%);
+    box-shadow: 14px 14px 0 #851242; /* her hoodie */
+  }
+
+  .figure {
+    position: absolute;
+    top: -7.8125%;
+    left: 25.3%;
+    width: 49.3%;
+    height: 109.375%;
+    clip-path: inset(-10% -10% calc(1.43% + 3px));
+  }
+
+  .figure img {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  .notes svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    fill: none;
+    stroke: #111;
+    stroke-width: 4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  /* So the arrows read over her dark hair too */
+  .notes .halo {
+    stroke: #f4f0e8;
+    stroke-width: 9;
+  }
+
+  .notes ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .notes li {
+    position: absolute;
+    width: 20%;
+    padding: 0.7rem 0.95rem 0.8rem;
+    border: 3px solid #111;
+    background: #f4f0e8;
+    color: #111;
+    font-size: 0.95rem;
+    line-height: 1.35;
+  }
+
+  .notes b {
+    display: block;
+    margin-bottom: 2px;
+    font-family: var(--font-accent);
+    font-size: 1.3rem;
+    font-weight: 400;
+    line-height: 1.1;
+  }
+
+  .mark,
+  .num {
+    display: none;
+  }
+
+  @media (max-width: 960px) {
+    .notes {
+      aspect-ratio: auto;
+      margin-top: 2.5rem;
+    }
+
+    .paint {
+      inset: 0 0 auto;
+      height: 380px;
+      box-shadow: 9px 9px 0 #851242;
+    }
+
+    .notes svg {
+      display: none;
+    }
+
+    .figure {
+      position: relative;
+      top: 0;
+      left: 0;
+      width: min(100%, 288px);
+      height: 409px;
+      margin: 0 auto;
+      translate: 0 -29px;
+      clip-path: inset(-10% -10% 3px);
+    }
+
+    .mark {
+      position: absolute;
+      display: grid;
+      place-items: center;
+      width: 26px;
+      height: 26px;
+      border: 2px solid #111;
+      border-radius: 50%;
+      background: var(--accent-color);
+      color: #111;
+      font-size: 0.85rem;
+      font-weight: 700;
+      translate: -50% -50%;
+    }
+
+    .num {
+      display: inline;
+    }
+
+    .notes ul {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+      gap: 12px;
+    }
+
+    .notes li {
+      position: static;
+      width: auto;
+      rotate: none !important;
+    }
+  }
+</style>

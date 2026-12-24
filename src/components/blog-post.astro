@@ -1,9 +1,10 @@
 ---
 import BaseLayout from "@layouts/base-layout.astro";
+import PageStage from "@components/page-stage.astro";
 import "@styles/prose.css";
 import { formatPostDate, readingMinutes, type Post } from "src/helpers/blog";
 
-// A dev log post, written straight onto the desk. Its page is src/pages/blog/[slug].astro.
+// A dev log post. Its page is src/pages/blog/[slug].astro.
 interface Props {
   post: Post;
   // The posts either side of it, for the "carry on reading" cards at the end
@@ -26,7 +27,7 @@ const minutes = readingMinutes(post);
     title: `${title} · Kostur's dev log`,
     description,
     path: `blog/${post.slug}`,
-    // Not shown on the page for now; only used when the link is shared
+    // Shown on the post's card and when the link is shared, not on the page itself
     image: cover,
     imageAlt: coverAlt ?? title,
     article: true,
@@ -34,10 +35,10 @@ const minutes = readingMinutes(post);
   tagline="that's all the code… for now."
 >
   <article class="post">
-    <a href="/blog" class="post-back" data-astro-prefetch>All posts</a>
-
-    <header class="post-head">
-      <h1 class="post-title">{title}</h1>
+    <PageStage art={115}>
+      <a href="/blog" class="post-back" data-astro-prefetch>Dev log</a>
+      <h1>{title}</h1>
+      <p class="post-lede">{description}</p>
       <div class="post-meta">
         <time datetime={date.toISOString()}>{formatPostDate(date)}</time>
         <span>{minutes} min read</span>
@@ -50,14 +51,14 @@ const minutes = readingMinutes(post);
             </ul>
           )
         }
-        {draft && <span class="post-draft">draft: only visible while running the dev server</span>}
+        {draft && <span class="post-draft">Draft: only visible while running the dev server</span>}
       </div>
       {
         links.length > 0 && (
           <ul class="post-links">
             {links.map((link) => (
               <li>
-                <a href={link.url} target="_blank" rel="noopener noreferrer">
+                <a class="pill-button" href={link.url} target="_blank" rel="noopener noreferrer">
                   {link.label}
                 </a>
               </li>
@@ -65,7 +66,7 @@ const minutes = readingMinutes(post);
           </ul>
         )
       }
-    </header>
+    </PageStage>
 
     <div class="post-layout" class:list={{ "has-contents": showContents }}>
       {
@@ -97,13 +98,13 @@ const minutes = readingMinutes(post);
       (newer || older) && (
         <nav class="post-next" aria-label="More posts">
           {older && (
-            <a href={`/blog/${older.slug}`} class="next-card next-card--older" data-astro-prefetch>
+            <a href={`/blog/${older.slug}`} class="next-card glass-panel next-card--older" data-astro-prefetch>
               <span class="next-label">Older post</span>
               <span class="next-title">{older.data.title}</span>
             </a>
           )}
           {newer && (
-            <a href={`/blog/${newer.slug}`} class="next-card next-card--newer" data-astro-prefetch>
+            <a href={`/blog/${newer.slug}`} class="next-card glass-panel next-card--newer" data-astro-prefetch>
               <span class="next-label">Newer post</span>
               <span class="next-title">{newer.data.title}</span>
             </a>
@@ -112,7 +113,7 @@ const minutes = readingMinutes(post);
       )
     }
 
-    <a href="/blog" class="post-back post-back--end" data-astro-prefetch>All posts</a>
+    <a href="/blog" class="pill-button post-end" data-astro-prefetch>All posts</a>
   </article>
 </BaseLayout>
 
@@ -146,7 +147,7 @@ const minutes = readingMinutes(post);
 
   import { smoothScrollTo } from "../scripts/smooth-scroll";
 
-  const NAV_CLEARANCE = 96; // a jump to a section stops this far down, below the fixed nav
+  const READING_LINE = 120; // a section is the current one once its heading is this near the top
   const WIDE = window.matchMedia("(min-width: 1100px)");
   let onScroll: (() => void) | null = null;
 
@@ -175,7 +176,7 @@ const minutes = readingMinutes(post);
         const target = document.getElementById(link.dataset.section ?? "");
         if (!target) return;
         e.preventDefault();
-        smoothScrollTo(target, NAV_CLEARANCE);
+        smoothScrollTo(target); // stops below the menu bar: scroll-margin-top in prose.css
         history.replaceState(history.state, "", `#${target.id}`);
         if (!WIDE.matches) fold.open = false;
       });
@@ -187,7 +188,7 @@ const minutes = readingMinutes(post);
       frame = 0;
       let current = sections[0];
       for (const section of sections) {
-        if (section.getBoundingClientRect().top <= NAV_CLEARANCE + 24) current = section;
+        if (section.getBoundingClientRect().top <= READING_LINE) current = section;
         else break;
       }
       links.forEach((link) => link.classList.toggle("is-current", link.dataset.section === current?.id));
@@ -209,39 +210,30 @@ const minutes = readingMinutes(post);
 
 <style>
   .post {
-    --body: rgba(244, 240, 232, 0.86);
-    --muted: rgba(244, 240, 232, 0.6);
-    --faint: rgba(244, 240, 232, 0.1);
-    --mono: ui-monospace, "Cascadia Code", "SF Mono", Consolas, "Liberation Mono", monospace;
+    --above: 5.75rem;
 
     width: 100%;
     max-width: 760px;
     margin: 0 auto;
-    padding: 7.5rem 1.5rem 2rem;
+    padding: var(--above) 1.5rem 2rem;
   }
 
-  /* Back to the list: a paper label, like the nav's */
   .post-back {
     display: inline-block;
-    padding: 0.35rem 0.85rem 0.2rem;
+    margin-bottom: 1rem;
     border-radius: 4px;
-    background: var(--text-color);
-    color: var(--primary-color);
-    box-shadow: 3px 3px 0 var(--edge-color);
-    font-family: var(--font-accent);
-    letter-spacing: 0.02em;
+    color: var(--text-color);
+    font-weight: 600;
     text-decoration: none;
-    transform: rotate(-2deg);
-    transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
   }
 
   .post-back::before {
     content: "‹ ";
   }
 
-  .post-back:hover,
-  .post-back:focus-visible {
-    transform: rotate(0deg) scale(1.06);
+  .post-back:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
   }
 
   .post-back:focus-visible {
@@ -249,7 +241,14 @@ const minutes = readingMinutes(post);
     outline-offset: 3px;
   }
 
-  .post-back--end {
+  .post-lede {
+    max-width: 46ch;
+    margin: 0.9rem 0 1.1rem;
+    font-size: 1.1rem;
+    line-height: 1.5;
+  }
+
+  .post-end {
     margin-top: 3.5rem;
   }
 
@@ -260,10 +259,9 @@ const minutes = readingMinutes(post);
 
   /* On phones and narrower windows: a fold-out panel above the text */
   .contents-fold {
-    border: 1px solid rgba(244, 240, 232, 0.08);
-    border-radius: 8px;
-    background: var(--panel-color);
-    box-shadow: 5px 5px 0 var(--edge-color);
+    border: 1px solid rgb(244 240 232 / 0.08);
+    border-radius: 18px;
+    background: rgb(33 30 39 / 0.86);
   }
 
   .contents-title {
@@ -297,7 +295,7 @@ const minutes = readingMinutes(post);
   .contents-list {
     margin: 0 1.1rem 1rem;
     padding: 0;
-    border-left: 2px solid var(--faint);
+    border-left: 2px solid rgb(244 240 232 / 0.1);
     list-style: none;
   }
 
@@ -336,7 +334,7 @@ const minutes = readingMinutes(post);
   /* Wide screens: the contents sit beside the text and follow you down the page */
   @media (min-width: 1100px) {
     .post:has(.has-contents) {
-      max-width: 1120px;
+      max-width: 1080px;
     }
 
     .post-layout.has-contents {
@@ -366,7 +364,6 @@ const minutes = readingMinutes(post);
     .contents-fold {
       border: none;
       background: none;
-      box-shadow: none;
     }
 
     /* Always open here, so the heading is just a heading */
@@ -406,28 +403,19 @@ const minutes = readingMinutes(post);
     flex-direction: column;
     gap: 0.3rem;
     padding: 1.1rem 1.3rem 1.2rem;
-    border-radius: 6px;
-    background: var(--text-color);
-    color: var(--primary-color);
-    box-shadow: 5px 5px 0 var(--edge-color);
+    color: var(--text-color);
     text-decoration: none;
-    transform: rotate(-0.8deg);
-    transition:
-      transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1),
-      box-shadow 0.25s ease;
+    transition: background-color 0.2s ease;
   }
 
   .next-card--newer {
     grid-column: 2;
     align-items: flex-end;
     text-align: right;
-    transform: rotate(0.8deg);
   }
 
-  .next-card:hover,
-  .next-card:focus-visible {
-    transform: rotate(0deg) translateY(-3px);
-    box-shadow: 8px 8px 0 var(--accent-color);
+  .next-card:hover {
+    background: rgb(56 51 65 / 0.9);
   }
 
   .next-card:focus-visible {
@@ -438,7 +426,7 @@ const minutes = readingMinutes(post);
   .next-label {
     font-size: 0.8rem;
     font-weight: 700;
-    opacity: 0.6;
+    color: var(--muted);
   }
 
   .next-card--older .next-label::before {
@@ -455,50 +443,12 @@ const minutes = readingMinutes(post);
     line-height: 1.1;
   }
 
-  /* --- Header: the title on an accent sticky note, like "Dev log" and the hero --- */
-  .post-head {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 1.1rem;
-    margin: 2.75rem 0 3rem;
-  }
-
-  .post-title {
-    position: relative;
-    max-width: 100%;
-    padding: 0.9rem 1.4rem 1.05rem;
-    border-radius: 6px;
-    background: var(--accent-color);
-    color: var(--primary-color);
-    box-shadow: 5px 5px 0 var(--edge-color);
-    font-family: var(--font-accent);
-    font-size: clamp(2.1rem, 6vw, 3.25rem);
-    font-weight: 400;
-    line-height: 1;
-    letter-spacing: 0.01em;
-    overflow-wrap: anywhere;
-    transform: rotate(-1.5deg);
-  }
-
-  .post-title::before {
-    content: "";
-    position: absolute;
-    top: -10px;
-    left: 50%;
-    width: 44px;
-    height: 16px;
-    border-radius: 2px;
-    background: rgba(244, 240, 232, 0.35);
-    transform: translateX(-50%) rotate(-4deg);
-  }
-
+  /* --- Under the title --- */
   .post-meta {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 0.6rem 1rem;
-    color: var(--muted);
     font-size: 0.95rem;
     font-weight: 600;
   }
@@ -508,46 +458,56 @@ const minutes = readingMinutes(post);
     display: flex;
     flex-wrap: wrap;
     gap: 0.4rem;
+    margin: 0;
+    padding: 0;
     list-style: none;
   }
 
-  .post-tags li {
-    padding: 0.05rem 0.65rem;
-    border: 1.5px solid rgba(244, 240, 232, 0.3);
-    border-radius: 9999px;
-    color: var(--text-color);
-    font-size: 0.8rem;
-    font-weight: 700;
+  .post-tags li,
+  .post-draft {
+    padding: 0.2rem 0.75rem;
+    border-radius: 999px;
+    background: rgb(244 240 232 / 0.14);
+    font-size: 0.85rem;
   }
 
   .post-draft {
-    padding: 0.1rem 0.6rem;
-    border-radius: 4px;
     background: var(--accent-color);
     color: var(--primary-color);
-    font-size: 0.8rem;
   }
 
-  .post-links a {
-    display: inline-block;
-    padding: 0.3rem 0.8rem 0.2rem;
-    border-radius: 4px;
-    background: var(--text-color);
-    color: var(--primary-color);
-    box-shadow: 3px 3px 0 var(--edge-color);
-    font-family: var(--font-accent);
-    font-size: 0.9rem;
-    letter-spacing: 0.02em;
-    text-decoration: none;
+  .post-links {
+    margin-top: 1.4rem;
   }
 
-  .post-links a:hover {
-    background: var(--accent-color);
+  /* --- Screenshots: ruled in ink on a block of colour, like the art. Two on a line sit side by side --- */
+  .post-body :global(p:has(> img)) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 1.75rem;
+    margin-block: 2rem 2.4rem;
+  }
+
+  .post-body :global(p:has(> img) + .caption) {
+    margin-top: -0.9rem;
+  }
+
+  .post-body :global(> h2:first-child) {
+    margin-top: 0;
+  }
+
+  .post-body :global(img) {
+    border-radius: 0;
+    outline: 2px solid #111;
+    outline-offset: -2px;
+    box-shadow: 9px 9px 0 var(--accent-color);
   }
 
   @media (max-width: 640px) {
     .post {
-      padding: 6rem 1.1rem 2rem;
+      --above: 4.5rem;
+      padding: var(--above) 1.25rem 2rem;
     }
 
     .post-next {
@@ -561,7 +521,6 @@ const minutes = readingMinutes(post);
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .post-back,
     .next-card,
     .contents-item a {
       transition: none;

@@ -1,6 +1,6 @@
 # Chibi Quil maker parts
 
-Each folder is one part. Each PNG in it is a choice for that part, on `/workshop`.
+Each folder is one part. Each PNG in it is a choice for that part, on `/workshop/avatar-maker`.
 
 ## Adding or updating parts
 
@@ -10,7 +10,7 @@ Each folder is one part. Each PNG in it is a choice for that part, on `/workshop
 2. Run `npm run sync:chibi`. It moves each file to its part's folder and adds new ones to
    `positions.json`, starting where the folder's first file sits. Exporting a file that's
    already there replaces it and keeps its position.
-3. Check it on `/workshop`, and nudge its `x` and `y` in `positions.json` if needed. The script
+3. Check it on `/workshop/avatar-maker`, and nudge its `x` and `y` in `positions.json` if needed. The script
    warns when a replacement changed size, as that can move it.
 
 A file goes where its name already lives: `Back_3` joins `Back_1` in `hair-back/`. A part named
@@ -46,7 +46,7 @@ start switched off, and get their own Accessories colour chip. Transparent lense
 transparent. To put something under the eyes instead, move `face-accessories` in `order.json`.
 
 Visitors can move, resize and tilt them in the maker's Advanced section. To give another part
-those controls, add its folder name to `ADJUSTABLE` in `src/pages/workshop.astro`.
+those controls, add its folder name to `ADJUSTABLE` in `src/pages/workshop/avatar-maker.astro`.
 
 ## Adding a whole new part
 
@@ -55,7 +55,7 @@ those controls, add its folder name to `ADJUSTABLE` in `src/pages/workshop.astro
 2. Add its files as above.
 
 It then rides along with the head when Quil bobs, and draws in its own colours. These all
-live near the top of `src/pages/workshop.astro` or in its styles:
+live near the top of `src/pages/workshop/avatar-maker.astro` or in its styles:
 
 - `COLORS`: which colour chip recolours it.
 - `OPTIONAL`: lets it be taken off.

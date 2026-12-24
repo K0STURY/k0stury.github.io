@@ -1,0 +1,42 @@
+---
+// /workshop: small things that run in the browser. Add a card here for each new one, with the piece
+// (by id) for its picture.
+import BaseLayout from "@layouts/base-layout.astro";
+import PageStage from "@components/page-stage.astro";
+import ArtCards from "@components/art-cards.astro";
+
+const TOOLS = [
+  { href: "/workshop/avatar-maker", name: "Avatar maker", text: "Make your own Chibi Quil: swap the parts, pick the colours, and save it as a picture or a GIF.", art: 160 },
+  { href: "/workshop/draw-out", name: "Draw out", text: "Drop in an SVG, watch it paint itself in, and save it as a video.", art: 172 },
+  { href: "/workshop/colour-wheel", name: "Colour wheel", text: "Pick a colour, get its hex, RGB or 0 to 1 floats. Or paste a code and see where it sits.", art: 175 },
+  { href: "/workshop/palette", name: "Palette", text: "Build a palette, or open one you have, and save it for Affinity, Procreate, Krita and more.", art: 177 },
+];
+---
+
+<BaseLayout page={{ title: "The workshop · Kostur", description: "Make your own avatar, and little tools for art things.", path: "workshop" }} tagline="mind the glue.">
+  <article class="workshop">
+    <PageStage art={147}>
+      <h1>The workshop</h1>
+      <p class="workshop-intro">Little things I built for my own art. They run right here in your browser.</p>
+    </PageStage>
+    <ArtCards cards={TOOLS} />
+  </article>
+</BaseLayout>
+
+<style>
+  .workshop {
+    --above: 5.75rem;
+
+    width: 100%;
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: var(--above) 1.5rem 3rem;
+  }
+
+  .workshop-intro {
+    max-width: 36ch;
+    margin: 0.9rem 0 0;
+    font-size: 1.1rem;
+    line-height: 1.5;
+  }
+</style>

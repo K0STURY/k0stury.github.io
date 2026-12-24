@@ -5,7 +5,7 @@
 // line art can be traced on first, like inking, and a glint of light crosses the finished piece.
 //
 // It's all Web Animations on the svg in the page, so it can be played, paused or scrubbed (the tool
-// holds every animation at a time it picks). Used by /playground, /tools/draw-out (where every
+// holds every animation at a time it picks). Used by /playground, /workshop/draw-out (where every
 // option can be changed) and the lightbox (on the print, or in Details), which plays it as a manga
 // page: every shape cut in with a hard slanted edge.
 
@@ -21,7 +21,7 @@ const PAINT = { drip: [550, 500], bloom: [500, 500], splat: [650, 500], brush: [
 
 const PAGE_IN = 400; // manga: ms for the lightbox's empty page to arrive, before the first colour
 
-/** What /tools/draw-out can change (all but the manga style, which is the lightbox's). */
+/** What /workshop/draw-out can change (all but the manga style, which is the lightbox's). */
 export type DrawOptions = {
   style: "mix" | "bloom" | "drip" | "splat" | "brush" | "vector" | "manga"; // mix: big parts drip, small ones bloom
   speed: number; // 1 is normal, 2 twice as fast

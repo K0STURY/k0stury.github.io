@@ -1,8 +1,15 @@
 ---
-// Meet Chibi Quil, the desk mascot: a bio, and a button for each animation. Every folder of
-// frames in src/assets/mascot gets a button by itself; LABELS below just gives it a nicer name.
+// Meet Quil, Kostur's OC: notes on her design, her character sheet, every piece she's in, and Chibi Quil, the
+// desk mascot, with a button for each animation. Every folder of frames in src/assets/mascot gets a
+// button by itself; LABELS below just gives it a nicer name.
 import BaseLayout from "@layouts/base-layout.astro";
 import PageStage from "@components/page-stage.astro";
+import PieceTile from "@components/piece-tile.astro";
+import QuilNotes from "@components/quil-notes.astro";
+import StatChart from "@components/stat-chart.astro";
+import Lightbox from "@components/lightbox.svelte";
+import { getPieces } from "src/helpers/pieces";
+import { quirkStyle } from "src/helpers/quirks";
 import { getMascotAnimations, getMascotFrames } from "src/helpers/mascot";
 
 const LABELS: Record<string, string> = {
@@ -17,11 +24,25 @@ const RESTING = "zzz"; // what it starts on
 const names = getMascotAnimations().sort((a, b) => Number(b === RESTING) - Number(a === RESTING));
 const animations = await Promise.all(names.map(async (name) => ({ name, frames: await getMascotFrames(name) })));
 
-const facts = [
-  ["Name", "Chibi Quil"],
-  ["Made by", "Kostur, it's my OC"],
+// Everything tagged Quil, oldest first
+const { pieces, images } = await getPieces();
+const quils = pieces.filter((p) => p.tags.includes("Quil")).reverse();
+const quilImages = quils.map((p) => images.find((image) => image.id === p.id)!);
+
+const sheet = [
+  ["Age", "23"],
+  ["Height", "172 cm, without the horns"],
+  ["Species", "Pale demon"],
+  ["Work", "Magic engineer and bike courier"],
+  ["Personality", "Chaotic, open, smug"],
+  ["Runs on", "Fried chicken and blueberry bubble gum"],
+  ["First drawn", quils[0].date.replace(/[A-Z]+/, (month) => month[0] + month.slice(1).toLowerCase())],
+];
+const stats: [string, number][] = [["Chaos", 10], ["Charm", 6], ["Brains", 7], ["Strength", 4], ["Patience", 5], ["Sleep", 1]];
+
+const chibiFacts = [
   ["Job", "desk supervisor (unpaid)"],
-  ["Hours", "asleep, mostly"],
+  ["Hours", "asleep, mostly. one of them has to"],
   ["Likes", "your likes, naps, the warm spot on the monitor"],
   ["Dislikes", "fast scrolling. it's rude."],
   ["Favourite tool", "ctrl+z"],
@@ -30,16 +51,51 @@ const facts = [
 
 <BaseLayout
   page={{
-    title: "Meet Chibi Quil · Kostur",
-    description: "Chibi Quil, the sleepy little supervisor of this desk. Press a button and see what happens.",
+    title: "Meet Quil · Kostur",
+    description: "Quil, Kostur's OC: pale demon, magic engineer, bike courier. Notes on her design, and every piece she's in.",
     path: "mascot",
   }}
-  tagline="shh, it's sleeping."
+  tagline="shh, the small one's sleeping."
 >
   <article class="meet">
     <PageStage art={118}>
-      <h1>Meet Chibi Quil</h1>
+      <h1>Meet Quil</h1>
+      <p class="meet-lede">Pale demon, magic engineer, bike courier. The first character I ever drew more than once.</p>
     </PageStage>
+
+    <section class="meet-notes">
+      <h2>Notes on Quil</h2>
+      <QuilNotes />
+    </section>
+
+    <section class="meet-section">
+      <h2>Character sheet</h2>
+      <div class="meet-sheet glass-panel">
+        <dl>
+          {
+            sheet.map(([label, value]) => (
+              <div class="meet-fact">
+                <dt>{label}</dt>
+                <dd>{value}</dd>
+              </div>
+            ))
+          }
+        </dl>
+        <StatChart stats={stats} />
+      </div>
+    </section>
+
+    <section class="meet-section">
+      <h2>Every Quil so far</h2>
+      <p class="meet-sub">Oldest to newest. Keep an eye on the hair.</p>
+      <div class="meet-grid shelf--desk shelf--blocks" style={quirkStyle}>
+        {quils.map((p) => <PieceTile piece={p} block extras />)}
+      </div>
+    </section>
+
+    <section class="meet-section">
+    <h2>And Chibi Quil</h2>
+    <p class="meet-sub">She lives in the corner of the other pages. Press a button and see what happens.</p>
 
     <div class="meet-desk">
       <div class="meet-left">
@@ -78,7 +134,7 @@ const facts = [
 
       <dl class="meet-note glass-panel">
         {
-          facts.map(([label, value]) => (
+          chibiFacts.map(([label, value]) => (
             <div class="meet-fact">
               <dt>{label}</dt>
               <dd>{value}</dd>
@@ -87,10 +143,30 @@ const facts = [
         }
       </dl>
     </div>
+    <a href="/workshop/avatar-maker" class="pill-button meet-make" data-astro-prefetch>Make your own Chibi Quil</a>
+    </section>
   </article>
+
+  <Lightbox images={quilImages} client:idle />
 </BaseLayout>
 
 <script>
+  import { setUpShove } from "src/scripts/shove";
+  import { dealQuirksOnHover } from "src/scripts/quirks";
+
+  // Her pieces open in the viewer, and behave like the home page's
+  document.addEventListener("astro:page-load", () => {
+    const grid = document.querySelector<HTMLElement>(".meet-grid");
+    if (!grid) return;
+    grid.querySelectorAll<HTMLElement>(".print").forEach((print) =>
+      print.addEventListener("click", () =>
+        document.dispatchEvent(new CustomEvent("lightbox:open", { detail: { id: Number(print.dataset.art), filter: "all", source: print } })),
+      ),
+    );
+    grid.querySelectorAll<HTMLElement>(".quirk-host").forEach(dealQuirksOnHover);
+    setUpShove(grid);
+  });
+
   let timer: ReturnType<typeof setTimeout>;
 
   document.addEventListener("astro:page-load", () => {
@@ -98,7 +174,7 @@ const facts = [
     const card = document.getElementById("meet-card");
     if (!card) return; // Not on this page
 
-    // It's on the big card here, so the corner one takes the page off
+    // She's on the big card here, so the corner one takes the page off
     document.getElementById("mascot")?.classList.add("is-away");
 
     const images = [...card.querySelectorAll<HTMLImageElement>("img")];
@@ -137,7 +213,7 @@ const facts = [
 <style>
   .meet {
     width: 100%;
-    max-width: 960px;
+    max-width: 1080px;
     margin: 0 auto;
     --above: 5.75rem;
     padding: var(--above) 1.5rem 3rem;
@@ -148,7 +224,59 @@ const facts = [
     grid-template-columns: minmax(0, 390px) minmax(0, 1fr);
     gap: 4rem;
     align-items: start;
-    margin-top: -1.25rem; /* so it all fits above the tab bar */
+  }
+
+  .meet-lede {
+    max-width: 38ch;
+    margin: 0.9rem 0 0;
+    font-size: 1.1rem;
+    line-height: 1.5;
+  }
+
+  .meet-section {
+    margin-top: 6rem;
+  }
+
+  .meet-section h2,
+  .meet-notes h2 {
+    margin: 0 0 1.5rem;
+    font-family: var(--font-accent);
+    font-size: clamp(2rem, 4vw, 2.8rem);
+    font-weight: 400;
+    line-height: 1.05;
+  }
+
+  .meet-section h2:has(+ .meet-sub) {
+    margin-bottom: 0.4rem;
+  }
+
+  .meet-sub {
+    margin: 0 0 2rem;
+    color: var(--muted);
+    font-size: 1.05rem;
+    line-height: 1.5;
+  }
+
+  .meet-sheet {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    gap: 2.5rem;
+    align-items: center;
+    padding: 1rem 2.5rem 1rem 1.75rem;
+  }
+
+  .meet-sheet dl {
+    margin: 0;
+  }
+
+  .meet-grid {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 34px 28px;
+  }
+
+  .meet-make {
+    margin-top: 2.5rem;
   }
 
   /* A print like the gallery's: ruled in ink, on a block of colour */
@@ -160,7 +288,7 @@ const facts = [
     outline: 2px solid #111;
     outline-offset: -2px;
     background: #31c5d1;
-    box-shadow: 14px 14px 0 #851242; /* its hoodie */
+    box-shadow: 14px 14px 0 #851242; /* her hoodie */
   }
 
   .meet-card img {
@@ -252,7 +380,21 @@ const facts = [
     .meet-desk {
       grid-template-columns: minmax(0, 1fr);
       gap: 2.5rem;
-      margin-top: 0;
+    }
+
+    .meet-section {
+      margin-top: 4.5rem;
+    }
+
+    .meet-sheet {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 1rem;
+      padding: 0.5rem 1.25rem 1.5rem;
+    }
+
+    .meet-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 26px 20px;
     }
 
     .meet-left {

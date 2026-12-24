@@ -47,8 +47,8 @@ const shown = await Promise.all(
 
   .card {
     display: block;
+    position: relative;
     height: 100%;
-    overflow: hidden;
     padding-bottom: 1.5rem;
     color: var(--text-color);
     text-decoration: none;
@@ -60,6 +60,14 @@ const shown = await Promise.all(
     transform: translateY(-5px) rotate(-1deg);
   }
 
+  /* Keeps the hover where the card was before it moved, as in piece-tile.astro */
+  .card:hover::before {
+    content: "";
+    position: absolute;
+    inset: calc(-2% - 8px);
+    z-index: -1;
+  }
+
   .card:focus-visible {
     outline: 3px solid var(--accent-color);
     outline-offset: 3px;
@@ -68,6 +76,8 @@ const shown = await Promise.all(
   /* The picture, cut on the site's slant with a wedge of its colour under it */
   .card-art {
     display: block;
+    overflow: hidden;
+    border-radius: 21px 21px 0 0; /* the panel's, inside its border */
     background: var(--block);
     clip-path: polygon(0 0, 100% 0, 100% 86%, 0 100%);
   }
